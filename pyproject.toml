@@ -36,6 +36,12 @@ finra_margin = [
 ici = [
     "xlrd>=2.0.1",
 ]
+eulerpool = [
+    "cryptography>=41.0",
+]
+investing = [
+    "cloudscraper>=1.2.71",
+]
 
 [build-system]
 requires = ["setuptools>=68.0"]

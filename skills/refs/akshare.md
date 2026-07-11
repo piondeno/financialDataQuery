@@ -17,8 +17,6 @@ pip install akshare
 | A股代號（如 `"000001"`, `"600519"`） | A股歷史行情 | `"daily"`, `"weekly"`, `"monthly"` | 參見下方欄位說明 |
 | `china_manufacturing_pmi` | 財新中國製造業 PMI | — | 所有回傳欄位 |
 | `china_services_pmi` | 財新中國服務業 PMI | — | 所有回傳欄位 |
-| `euro_manufacturing_pmi` | 歐元區製造業 PMI 初值 | — | 所有回傳欄位 |
-| `usa_ism_pmi` | 美國 ISM 製造業 PMI | — | 所有回傳欄位 |
 
 ## 使用範例
 
@@ -40,12 +38,8 @@ result = query("akshare", "china_manufacturing_pmi")
 # 查詢財新中國服務業 PMI（2014-至今）
 result = query("akshare", "china_services_pmi")
 
-# 查詢歐元區製造業 PMI（2008-至今，含今值/預測值/前值）
-result = query("akshare", "euro_manufacturing_pmi")
-
-# 批次查詢所有 PMI
-query("akshare", ["china_manufacturing_pmi", "china_services_pmi", 
-                  "euro_manufacturing_pmi", "usa_ism_pmi"])
+# 批次查詢中國 PMI
+query("akshare", ["china_manufacturing_pmi", "china_services_pmi"])
 ```
 
 ## A股回傳欄位
@@ -129,42 +123,6 @@ result = query("akshare", "china_manufacturing_pmi")
 # 查詢財新中國服務業 PMI  
 result = query("akshare", "china_services_pmi")
 # {'date': '2014-04-30', '服务业pmi': 51.4, 'change_pct': 0.0}
-```
-
-### euro_manufacturing_pmi（歐元區製造業 PMI）
-
-資料範圍：2008-02 ~ 至今，每月更新。歐元區製造業採購經理人指數初值。
-
-| 欄位 | 說明 |
-|------|------|
-| `date` | 發布日期 |
-| `商品` | 指標名稱（固定為"欧元区制造业 PMI 初值"） |
-| `今值` | 實際公布數值 |
-| `预测值` | 市場預測值 |
-| `前值` | 上月修正後數值 |
-
-```python
-# 查詢歐元區製造業 PMI
-result = query("akshare", "euro_manufacturing_pmi")
-# {'date': '2008-02-22', '商品': '欧元区制造业PMI初值', '今值': 52.3, ...}
-```
-
-### usa_ism_pmi（美國 ISM 製造業 PMI）
-
-資料範圍：1970-01 ~ 至今，每月更新。美國供應管理協會 (ISM) 製造業指數。
-
-| 欄位 | 說明 |
-|------|------|
-| `date` | 發布日期 |
-| `商品` | 指標名稱（固定為"美国ISM制造业PMI报告"） |
-| `今值` | 實際公布數值 |
-| `预测值` | 市場預測值 |
-| `前值` | 上月修正後數值 |
-
-```python
-# 查詢美國 ISM 製造業 PMI（歷史最長，1970-至今）
-result = query("akshare", "usa_ism_pmi")
-# {'date': '1970-01-01', '商品': '美国ISM制造业PMI报告', '今值': 52.0, ...}
 ```
 
 ## 注意事項

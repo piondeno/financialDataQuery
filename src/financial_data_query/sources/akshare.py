@@ -24,11 +24,18 @@ _SPECIAL_SYMBOLS = {
     "wci": "drewry_wci_index",
 }
 
+_REPO_RATE_SYMBOLS = {
+    "fr001": "回购定盘利率",
+    "fr007": "回购定盘利率",
+    "fr014": "回购定盘利率",
+    "fdr001": "银银间回购定盘利率",
+    "fdr007": "银银间回购定盘利率",
+    "fdr014": "银银间回购定盘利率",
+}
+
 _PMI_SYMBOLS = {
     "china_manufacturing_pmi": "index_pmi_man_cx",
     "china_services_pmi": "index_pmi_ser_cx",
-    "euro_manufacturing_pmi": "macro_euro_manufacturing_pmi",
-    "usa_ism_pmi": "macro_usa_ism_pmi",
 }
 
 
@@ -51,6 +58,12 @@ class AkShareFetcher(DataSourceFetcher):
         sub_field: str | None = None,
         frequency: str | None = None,
     ) -> pd.DataFrame:
+        if symbol.lower() in _REPO_RATE_SYMBOLS:
+            return self._fetch_repo_rate(
+                symbol=symbol,
+                start=start, end=end, sub_field=sub_field, frequency=frequency,
+            )
+
         if symbol.lower() in _SPECIAL_SYMBOLS:
             return self._fetch_special(
                 ak_func_name=_SPECIAL_SYMBOLS[symbol.lower()],
@@ -163,6 +176,37 @@ class AkShareFetcher(DataSourceFetcher):
                 agg_dict[col] = lambda x: x.iloc[-1] if len(x) else None
             df = df.resample("ME").agg(agg_dict).dropna()
             df.index.name = date_col[0]
+
+        return df
+
+    def _fetch_repo_rate(
+        self,
+        symbol: str,
+        start: str | None = None,
+        end: str | None = None,
+        sub_field: str | None = None,
+        frequency: str | None = None,
+    ) -> pd.DataFrame:
+        """Fetch FR/FDR repo fixing rates from ChinaMoney via akshare."""
+        query_symbol = _REPO_RATE_SYMBOLS[symbol.lower()]
+        df = _retry_fetch(lambda: ak.repo_rate_query(symbol=query_symbol), max_retries=3)
+
+        if df is None or df.empty:
+            raise FetchError(f"No data returned for repo rate '{symbol}'")
+
+        df["date"] = pd.to_datetime(df["date"])
+        df.set_index("date", inplace=True)
+        df.sort_index(inplace=True)
+
+        # Keep only the requested symbol column
+        target_col = symbol.upper()
+        if target_col not in df.columns:
+            raise FetchError(f"Column '{target_col}' not found. Available: {list(df.columns)}")
+        df = df[[target_col]]
+        df.rename(columns={target_col: "value"}, inplace=True)
+
+        if start or end:
+            df = _filter_by_date(df, start, end)
 
         return df
 

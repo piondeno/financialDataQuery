@@ -524,6 +524,12 @@ _SOURCE_MODULES = {
     "optioncharts": ("financial_data_query.sources.optioncharts", "OptionchartsFetcher"),
     # MQL5 economic calendar
     "mql5": ("financial_data_query.sources.mql5", "Mql5Fetcher"),
+    # Eulerpool macroeconomic data (AES-GCM encrypted API)
+    "eulerpool": ("financial_data_query.sources.eulerpool", "EulerpoolFetcher"),
+    # Investing.com CDS data (Cloudflare-protected API)
+    "investing": ("financial_data_query.sources.investing", "InvestingFetcher"),
+    # Investing.com PMI data (Camofox browser + Highcharts SVG extraction)
+    "investing_pmi": ("financial_data_query.sources.investing_pmi", "InvestingPmiFetcher"),
 }
 
 

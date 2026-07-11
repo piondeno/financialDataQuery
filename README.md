@@ -34,7 +34,7 @@ df = query("yahoo", "AAPL", output="dataframe")
 
 | 參數 | 類型 | 說明 |
 |------|------|------|
-| `source` | `str` | 資料來源名稱：`"yahoo"`, `"fred"`, `"stooq"`, `"akshare"`, `"finra_margin"`, `"ici"`, `"tw_eco"`, `"tw_pmi"`, `"macroMicro"`, `"usTreasuryApi"`, `"multpl"`, `"moea"`, `"zillow"`, `"optioncharts"`, `"mql5"` |
+| `source` | `str` | 資料來源名稱：`"yahoo"`, `"fred"`, `"stooq"`, `"akshare"`, `"finra_margin"`, `"ici"`, `"tw_eco"`, `"tw_pmi"`, `"macroMicro"`, `"usTreasuryApi"`, `"multpl"`, `"moea"`, `"zillow"`, `"optioncharts"`, `"mql5"`, `"eulerpool"`, `"investing"`, `"investing_pmi"` |
 | `symbol` | `str \| list[str]` | 商品代碼，或代號清單進行批量查詢 |
 | `start` | `str` | 開始日期 `YYYY-MM-DD`，可選 |
 | `end` | `str` | 結束日期 `YYYY-MM-DD`，可選 |
@@ -119,8 +119,6 @@ result = query("fred", "CPIAUCSL")
 | `wci` | Drewry 世界集装箱指數 WCI (2016-至今) |
 | `china_manufacturing_pmi` | 財新中國製造業 PMI (2014-至今) |
 | `china_services_pmi` | 財新中國服務業 PMI (2014-至今) |
-| `euro_manufacturing_pmi` | 歐元區製造業 PMI 初值 (2008-至今) |
-| `usa_ism_pmi` | 美國 ISM 製造業 PMI (1970-至今) |
 
 ```python
 # 安裝額外依賴
@@ -141,9 +139,8 @@ result = query("akshare", "china_manufacturing_pmi")
 # 查詢財新中國服務業 PMI（2014-至今）
 result = query("akshare", "china_services_pmi")
 
-# 批次查詢所有 PMI
-query("akshare", ["china_manufacturing_pmi", "china_services_pmi", 
-                  "euro_manufacturing_pmi", "usa_ism_pmi"])
+# 批次查詢中國 PMI
+query("akshare", ["china_manufacturing_pmi", "china_services_pmi"])
 
 # 指定日期範圍
 result = query("akshare", "000001", start="2024-01-01", end="2024-06-30")
@@ -451,14 +448,8 @@ python -c "from financial_data_query.sources.macroMicro import macroMicroSymbolL
 <!-- MACROMICRO_SYMBOLS_START -->
 | Symbol | 說明 |
 |--------|------|
+| `china-dr007` | 404 Not Found |
 | `china-reverse-repo-rate-7-day` | 中國-逆回購利率(日數據)-7天期 | 數據 |
-| `cn-dr007` | 中國-銀行間債券質押式回購利率[DR007](7天期) | 數據 |
-| `ism-manufacturing-backlogoforders` | 美國-ISM製造業指數[PMI]-未完成訂單 | 數據 |
-| `ism-manufacturing-customersinventories` | 美國-ISM製造業指數[PMI]-客戶存貨 | 數據 |
-| `ism-manufacturing-neworders` | 美國-ISM製造業指數[PMI]-新訂單 | 數據 |
-| `ism-manufacturing-supplierdeliveries` | 美國-ISM製造業指數[PMI]-供應商交貨 | 數據 |
-| `tw-inventories-sales-ratio-manufacturing` | 台灣-製造業存貨率 | 數據 |
-| `us-5year-cds` | 美國_5年信用違約交換 |
 | `us-new-tenant-rent-index` | US - New Tenant Rent Index | Series |
 <!-- MACROMICRO_SYMBOLS_END -->
 
@@ -758,6 +749,160 @@ result = query("mql5", ["eu_markit_composite_pmi", "china_caixin_composite_pmi",
 - 部分日期的 `actual`、`forecast`、`previous` 可能為 `NaN`（尚未公布或無數據）
 - 批量查詢時自動加入 2 秒延遲，避免被 MQL5 限流
 - 回傳 JSON 時 `NaN` 值顯示為 `null`
+
+### Eulerpool (`"eulerpool"`)
+
+- 底層：`requests` + `cryptography`（AES-256-GCM 解密）
+- 免 API key
+- 資料來源：Eulerpool (https://eulerpool.com)
+- 資料範圍：2012 年至今，每月更新
+- 技術特點：強制 IPv6 連線，被擋時自動輪換 IPv6 位址（nmcli 斷線/重連，最多 3 次），batch 查詢間隔 8~15 秒隨機延遲
+
+**Symbols：**
+
+| Symbol | 說明 |
+|--------|------|
+| `ism_mfg_deliveries` | ISM 製造業 - 供應商交貨 |
+| `ism_mfg_business_activity` | ISM 製造業 - 商務活動 |
+| `ism_mfg_new_orders` | ISM 製造業 - 新訂單 |
+| `ism_mfg_employment` | ISM 製造業 - 就業 |
+| `ism_mfg_inventory` | ISM 製造業 - 庫存 |
+| `ism_mfg_prices` | ISM 製造業 - 價格 |
+| `ism_svc_business_activity` | ISM 服務業 - 商務活動 |
+| `ism_svc_new_orders` | ISM 服務業 - 新訂單 |
+| `ism_svc_employment` | ISM 服務業 - 就業 |
+| `ind_production_yoy` | 工業生產年增率 (YoY) |
+| `business_confidence` | 商業信心指數 |
+
+```python
+# 安裝額外依賴
+pip install -e ".[eulerpool]"
+
+# 查詢 ISM 製造業供應商交貨
+result = query("eulerpool", "ism_mfg_deliveries")
+
+# 指定日期範圍
+result = query("eulerpool", "ism_mfg_deliveries", start="2024-01-01", end="2024-12-31")
+
+# 批量查詢多個指標
+result = query("eulerpool", ["ism_mfg_deliveries", "ism_mfg_new_orders", "ism_mfg_employment"])
+```
+
+**注意事項：**
+- 數值 >50 表示擴張（交貨加快），<50 表示收縮
+- API 僅支援 IPv6，自動強制 IPv6 連線
+- 被限流時自動輪換 IPv6 位址（最多 3 次）
+- 批量查詢時各 symbol 間自動加入 8~15 秒隨機延遲
+
+### Investing.com CDS (`"investing"`)
+
+- 底層：`cloudscraper` 繞過 Cloudflare
+- 免 API key
+- 資料來源：https://www.investing.com/rates-bonds/world-cds
+- 資料點上限：160 筆（API 限制）
+
+**Symbols：**
+
+| 類別 | 代號 | 說明 |
+|------|------|------|
+| 主權 CDS | `us_cds_5y` | 美國 5 年期 CDS |
+| 主權 CDS | `uk_cds_5y` | 英國 5 年期 CDS |
+| 主權 CDS | `germany_cds_5y` | 德國 5 年期 CDS |
+| 主權 CDS | `france_cds_5y` | 法國 5 年期 CDS |
+| 主權 CDS | `italy_cds_5y` | 義大利 5 年期 CDS |
+| 主權 CDS | `spain_cds_5y` | 西班牙 5 年期 CDS |
+| 主權 CDS | `japan_cds_5y` | 日本 5 年期 CDS |
+| 主權 CDS | `australia_cds_5y` | 澳洲 5 年期 CDS |
+| 主權 CDS | `canada_cds_5y` | 加拿大 5 年期 CDS |
+| 主權 CDS | `switzerland_cds_5y` | 瑞士 5 年期 CDS |
+| 主權 CDS | `china_cds_5y` | 中國 5 年期 CDS |
+| 主權 CDS | `india_cds_5y` | 印度 5 年期 CDS |
+| 主權 CDS | `south_korea_cds_5y` | 南韓 5 年期 CDS |
+| 主權 CDS | `brazil_cds_5y` | 巴西 5 年期 CDS |
+| 主權 CDS | `mexico_cds_5y` | 墨西哥 5 年期 CDS |
+| 主權 CDS | `saudi_arabia_cds_5y` | 沙烏地阿拉伯 5 年期 CDS |
+| 主權 CDS | `turkey_cds_5y` | 土耳其 5 年期 CDS |
+| 主權 CDS | `south_africa_cds_5y` | 南非 5 年期 CDS |
+| 主權 CDS | `indonesia_cds_5y` | 印尼 5 年期 CDS |
+| 主權 CDS | `egypt_cds_5y` | 埃及 5 年期 CDS |
+| 主權 CDS | `israel_cds_5y` | 以色列 5 年期 CDS |
+| 金融 CDS | `bofa_cds_5y` | 美國銀行 5 年期 CDS |
+| 金融 CDS | `goldman_sachs_cds_5y` | 高盛 5 年期 CDS |
+| 金融 CDS | `morgan_stanley_cds_5y` | 摩根士丹利 5 年期 CDS |
+| 金融 CDS | `citigroup_cds_5y` | 花旗集團 5 年期 CDS |
+
+```python
+# 安裝額外依賴
+pip install -e ".[investing]"
+
+# 預設日資料
+result = query("investing", "us_cds_5y")
+
+# 指定月頻率
+result = query("investing", "us_cds_5y", frequency="monthly")
+
+# 指定欄位（開盤價）
+result = query("investing", "us_cds_5y", sub_field="open")
+
+# 指定日期範圍
+result = query("investing", "us_cds_5y", start="2026-01-01", end="2026-06-30")
+
+# 批量查詢
+result = query("investing", ["us_cds_5y", "italy_cds_5y", "bofa_cds_5y"])
+```
+
+**注意事項：**
+- 預設頻率 `daily`，最多 160 筆交易日資料（約 8 個月）
+- `monthly` 可取得約 13 年歷史資料
+- `sub_field` 支援 `open`、`high`、`low`、`close`（預設 `close`）
+
+### Investing.com PMI (`"investing_pmi"`)
+
+- 底層：Camofox 瀏覽器（SVG 圖表 tooltip 提取）
+- 免 API key，需要 Camofox 瀏覽器服務（`http://127.0.0.1:9377`）
+- 資料來源：https://hk.investing.com/economic-calendar
+- 資料範圍：1970 年至今，每月更新
+- **無資料點上限**（遠超 CDS 的 160 筆限制）
+
+**Symbols：**
+
+| Symbol | 說明 |
+|--------|------|
+| `us_ism_manufacturing_pmi` | ISM 製造業 PMI |
+| `us_ism_services_pmi` | ISM 服務業 PMI |
+| `us_markit_manufacturing_pmi` | 美國 Markit 製造業 PMI |
+| `us_markit_services_pmi` | 美國 Markit 服務業 PMI |
+| `us_markit_composite_pmi` | 美國 Markit 綜合 PMI |
+| `us_chicago_pmi` | 芝加哥 PMI |
+| `us_ism_manufacturing_prices` | ISM 製造業價格指數 |
+| `china_manufacturing_pmi` | 中國製造業 PMI |
+| `china_non_manufacturing_pmi` | 中國非製造業 PMI |
+| `china_composite_pmi` | 中國綜合 PMI |
+| `china_caixin_manufacturing_pmi` | 財新中國製造業 PMI |
+| `china_caixin_services_pmi` | 財新中國服務業 PMI |
+| `germany_markit_services_pmi` | 德國服務業 PMI |
+| `uk_markit_manufacturing_pmi` | 英國製造業 PMI |
+| `saudi_arabia_markit_composite_pmi` | 沙烏地阿拉伯綜合 PMI |
+
+```python
+# 查詢 ISM 製造業 PMI
+result = query("investing_pmi", "us_ism_manufacturing_pmi")
+
+# 指定日期範圍
+result = query("investing_pmi", "us_ism_manufacturing_pmi", start="2020-01-01", end="2024-12-31")
+
+# 批量查詢多個國家/指標
+result = query("investing_pmi", [
+    "us_ism_manufacturing_pmi", "china_manufacturing_pmi",
+    "eu_markit_composite_pmi", "japan_markit_composite_pmi"
+])
+```
+
+**注意事項：**
+- 從 SVG chart tooltip 提取數據，無需解析路徑或校準座標
+- 僅支援已確認 event ID 的 symbol（`_SYMBOL_MAP` 中非 `None` 者）
+- 未確認的 symbol 需先呼叫 `update_event_id()` 設定 slug 與 event ID
+- 因瀏覽器渲染限制，首次查詢約需 5-8 秒
 
 ## 設定
 

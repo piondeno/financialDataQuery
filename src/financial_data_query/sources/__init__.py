@@ -75,5 +75,23 @@ try:
 except ImportError:
     pass
 
+try:
+    from financial_data_query.sources.eulerpool import EulerpoolFetcher
+    Registry.register(EulerpoolFetcher)
+except ImportError:
+    pass
+
+try:
+    from financial_data_query.sources.investing import InvestingFetcher
+    Registry.register(InvestingFetcher)
+except ImportError:
+    pass
+
+try:
+    from financial_data_query.sources.investing_pmi import InvestingPmiFetcher
+    Registry.register(InvestingPmiFetcher)
+except ImportError:
+    pass
+
 Registry.register(YahooFetcher)
 Registry.register(FredFetcher)

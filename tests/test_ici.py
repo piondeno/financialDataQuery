@@ -1,7 +1,6 @@
 import os
-import shutil
 import tempfile
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 import pandas as pd
 import pytest
 from financial_data_query.sources.ici import IciFetcher
@@ -34,6 +33,16 @@ def _create_sample_mf_xls(path: str):
     wb.save(path)
 
 
+def _mock_curl_download(xls_path: str) -> MagicMock:
+    """Return a mocked curl_cffi response whose content is the sample XLS bytes."""
+    with open(xls_path, "rb") as f:
+        content = f.read()
+    resp = MagicMock()
+    resp.status_code = 200
+    resp.content = content
+    return resp
+
+
 class TestIciFetcher:
     def setup_method(self):
         self.fetcher = IciFetcher()
@@ -43,12 +52,12 @@ class TestIciFetcher:
     def test_source_name(self):
         assert self.fetcher.source_name == "ici"
 
-    @patch("financial_data_query.sources.ici.urllib.request.urlretrieve")
-    def test_fetch_mf_total_returns_dataframe(self, mock_retrieve):
+    @patch("financial_data_query.sources.ici.curl_requests.get")
+    def test_fetch_mf_total_returns_dataframe(self, mock_get):
         xls_path = tempfile.mktemp(suffix=".xls")
         try:
             _create_sample_mf_xls(xls_path)
-            mock_retrieve.side_effect = lambda url, path: os.rename(xls_path, path)
+            mock_get.return_value = _mock_curl_download(xls_path)
 
             df = self.fetcher.fetch("mf_total")
 
@@ -65,13 +74,13 @@ class TestIciFetcher:
         with pytest.raises(FetchError, match="Invalid symbol"):
             self.fetcher.fetch("invalid_symbol")
 
-    @patch("financial_data_query.sources.ici.urllib.request.urlretrieve")
-    def test_fetch_ignores_date_filter(self, mock_retrieve):
+    @patch("financial_data_query.sources.ici.curl_requests.get")
+    def test_fetch_ignores_date_filter(self, mock_get):
         """ICI returns full data regardless of start/end (fetches_full_data=True)."""
         xls_path = tempfile.mktemp(suffix=".xls")
         try:
             _create_sample_mf_xls(xls_path)
-            mock_retrieve.side_effect = lambda url, path: os.rename(xls_path, path)
+            mock_get.return_value = _mock_curl_download(xls_path)
 
             # With start filter, still returns all data (ici ignores start/end)
             df = self.fetcher.fetch("mf_total", start="2024-02-01")
@@ -83,15 +92,11 @@ class TestIciFetcher:
             if os.path.exists(xls_path):
                 os.unlink(xls_path)
 
-    @patch("financial_data_query.sources.ici.urllib.request.urlretrieve")
-    def test_temp_file_is_cleaned_up(self, mock_retrieve):
+    @patch("financial_data_query.sources.ici.curl_requests.get")
+    def test_temp_file_is_cleaned_up(self, mock_get):
         xls_path = tempfile.mktemp(suffix=".xls")
-
-        def track_cleanup(url, path):
-            _create_sample_mf_xls(xls_path)
-            os.rename(xls_path, path)
-
-        mock_retrieve.side_effect = track_cleanup
+        _create_sample_mf_xls(xls_path)
+        mock_get.return_value = _mock_curl_download(xls_path)
 
         self.fetcher.fetch("mf_total")
 
@@ -105,13 +110,11 @@ class TestIciFetcher:
         assert not os.path.exists(tmp_path)
 
     def test_batch_fetch_multiple_symbols(self):
-        with patch("financial_data_query.sources.ici.urllib.request.urlretrieve") as mock_retrieve:
+        with patch("financial_data_query.sources.ici.curl_requests.get") as mock_get:
             xls_path = tempfile.mktemp(suffix=".xls")
             try:
                 _create_sample_mf_xls(xls_path)
-                mock_retrieve.side_effect = lambda url, path: shutil.copy2(
-                    xls_path, path
-                )
+                mock_get.return_value = _mock_curl_download(xls_path)
 
                 results = self.fetcher.batch_fetch(["mf_total", "mf_equity_total"])
 

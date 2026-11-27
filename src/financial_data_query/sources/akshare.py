@@ -22,6 +22,7 @@ _ASHARE_COLUMN_MAP = {
 _SPECIAL_SYMBOLS = {
     "bdi": "macro_shipping_bdi",
     "wci": "drewry_wci_index",
+    "dr007": "rate_interbank",
 }
 
 _REPO_RATE_SYMBOLS = {
@@ -49,6 +50,20 @@ class AkShareFetcher(DataSourceFetcher):
     """
 
     source_name = "akshare"
+    # A 股股票用 _column_units (各欄位不同單位: 價格_cny, 成交量_shares)
+    # 特殊 symbol (bdi/wci/PMI/回購利率) 用 _symbol_unit_map (各 symbol 不同單位)
+    # 兩者可並存: _resolve_unit_info 會先合併 _column_units，再依 symbol 覆寫
+    _column_units = {
+        "开盘": "cny", "最高": "cny", "最低": "cny", "收盘": "cny",
+        "成交量": "shares", "成交额": "cny",
+        "振幅": "pct", "涨跌幅": "pct", "涨跌额": "cny", "换手率": "pct",
+    }
+    _symbol_unit_map = {
+        "bdi": "points", "wci": "points",
+        "china_manufacturing_pmi": "index_pts", "china_services_pmi": "index_pts",
+        "fr001": "pct", "fr007": "pct", "fr014": "pct",
+        "fdr001": "pct", "fdr007": "pct", "fdr014": "pct",
+    }
 
     def fetch(
         self,

@@ -25,6 +25,28 @@ _SYMBOL_MAP = {
 # 到期債務的 symbol
 _DEBT_MATURITY_SYMBOL = "debtMaturity"
 
+# 未來拍賣的 symbol 與端點
+_UPCOMING_AUCTIONS_SYMBOL = "upcomingAuctions"
+_UPCOMING_AUCTIONS_URL = (
+    "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/upcoming_auctions"
+)
+
+# 未來拍賣回傳的欄位清單（使用 API 的原始欄位名稱；announcemt_date 為 API 原始拼字）
+_UPCOMING_API_COLUMNS = [
+    "record_date",
+    "security_type",
+    "security_term",
+    "reopening",
+    "cusip",
+    "offering_amt",
+    "announcemt_date",
+    "auction_date",
+    "issue_date",
+]
+
+# 未來拍賣的日期欄位
+_UPCOMING_DATE_COLUMNS = ("record_date", "announcemt_date", "auction_date", "issue_date")
+
 # API 欄位名稱 → 輸出欄位名稱的映射
 _COLUMN_RENAME_MAP = {
     "offering_amt": "offering_amount",
@@ -95,11 +117,31 @@ _cached_raw_records: list | None = None
 # Debt maturity calculation cache: keyed by (start_date, end_date)
 _debt_maturity_cache: dict[tuple[str, str], tuple[datetime, pd.DataFrame]] | None = None
 
+# Upcoming auctions cache: (timestamp, DataFrame)。排程持續更新，使用短 TTL。
+_upcoming_cache: tuple[datetime, pd.DataFrame] | None = None
+_UPCOMING_CACHE_TTL_HOURS = 1
+
 
 class UsTreasuryFetcher(DataSourceFetcher):
     """美國財政部公債拍賣資料來源。"""
 
     source_name = "usTreasuryApi"
+    _column_units = {
+        "int_rate": "pct", "avg_med_yield": "pct", "high_yield": "pct", "low_yield": "pct",
+        "offering_amount": "usd", "total_accepted": "usd", "total_tendered": "usd",
+        "bid_to_cover_ratio": "ratio",
+        "primary_dealer_tendered": "usd", "primary_dealer_accepted": "usd",
+        "comp_accepted": "usd", "comp_tendered": "usd", "noncomp_accepted": "usd",
+        "direct_bidder_tendered": "usd", "direct_bidder_accepted": "usd",
+        "indirect_bidder_tendered": "usd", "indirect_bidder_accepted": "usd",
+        "soma_tendered": "usd", "soma_accepted": "usd",
+        "fima_noncomp_tendered": "usd", "fima_noncomp_accepted": "usd",
+        "treas_retail_tenders_accepted": "usd", "treas_retail_accepted": "usd",
+        "comp_tenders_accepted": "count", "noncomp_tenders_accepted": "count",
+        "t_bills": "usd", "t_notes": "usd", "t_bonds": "usd", "tips": "usd", "frns": "usd",
+        # 未來拍賣（offering_amt 單位為百萬美元）
+        "offering_amt": "usd_million",
+    }
     # Full data caching: API returns ALL auction records across all pages; no date filtering.
     # For regular symbols: full auction data is stored, query layer filters by start/end.
     # For debtMaturity: raw records are downloaded and aggregated on-the-fly using start/end.
@@ -147,12 +189,19 @@ class UsTreasuryFetcher(DataSourceFetcher):
                 )
             return self._calculate_debt_maturity(start_date, end_date)
 
+        if symbol == _UPCOMING_AUCTIONS_SYMBOL:
+            return self._get_upcoming_auctions(start)
+
         if symbol == "allBond":
             security_term = None
         elif symbol in _SYMBOL_MAP:
             security_term = _SYMBOL_MAP[symbol]
         else:
-            valid_symbols = list(_SYMBOL_MAP.keys()) + [_DEBT_MATURITY_SYMBOL] + ["allBond"]
+            valid_symbols = (
+                list(_SYMBOL_MAP.keys())
+                + [_DEBT_MATURITY_SYMBOL, _UPCOMING_AUCTIONS_SYMBOL]
+                + ["allBond"]
+            )
             raise FetchError(
                 f"無效的商品代號 '{symbol}'。"
                 f"有效的代號為: {', '.join(valid_symbols)}"
@@ -181,7 +230,7 @@ class UsTreasuryFetcher(DataSourceFetcher):
         _cached_df = self._parse_records(all_records)
         return _cached_df
 
-    def _fetch_all_pages(self):
+    def _fetch_all_pages(self, base_url: str = _API_BASE_URL):
         """從 API 撷取所有頁面的資料。"""
         all_records = []
         page_number = 1
@@ -189,7 +238,7 @@ class UsTreasuryFetcher(DataSourceFetcher):
         while True:
             params = {"page[number]": page_number, "page[size]": _PAGE_SIZE}
 
-            resp = requests.get(_API_BASE_URL, params=params, timeout=60)
+            resp = requests.get(base_url, params=params, timeout=60)
 
             if resp.status_code != 200:
                 raise FetchError(
@@ -220,6 +269,77 @@ class UsTreasuryFetcher(DataSourceFetcher):
 
         _cached_raw_records = self._fetch_all_pages()
         return _cached_raw_records
+
+    def _get_upcoming_auctions(self, start: str | None = None) -> pd.DataFrame:
+        """取得未來即將拍賣的公債資料（使用模組層快取，短 TTL）。
+
+        回傳的 DataFrame 以 auction_date 為 index，end 由查詢層依拍賣日篩選。
+        此端點會保留少量拍賣日已過的排程記錄；未指定 start 時，
+        預設只回傳拍賣日 >= 今天的資料。
+        """
+        df = self._load_upcoming_auctions()
+
+        if start:
+            try:
+                lower_ts = pd.Timestamp(start)
+            except ValueError:
+                raise FetchError(
+                    f"start 參數格式錯誤，必須為 YYYY-MM-DD，收到: '{start}'"
+                )
+        else:
+            lower_ts = pd.Timestamp(datetime.now().date())
+
+        df = df[df.index >= lower_ts]
+
+        if df.empty:
+            raise FetchError(
+                f"找不到拍賣日在「{lower_ts.strftime(DATE_FORMAT)}」之後的未來拍賣資料"
+            )
+
+        return df
+
+    def _load_upcoming_auctions(self) -> pd.DataFrame:
+        """取得完整排程記錄（使用模組層快取，短 TTL）。"""
+        global _upcoming_cache
+        if _upcoming_cache is not None:
+            cache_ts, cache_df = _upcoming_cache
+            if (datetime.now() - cache_ts).total_seconds() < _UPCOMING_CACHE_TTL_HOURS * 3600:
+                return cache_df
+
+        records = self._fetch_all_pages(_UPCOMING_AUCTIONS_URL)
+
+        if not records:
+            raise FetchError("找不到未來拍賣的資料")
+
+        df = self._parse_upcoming_records(records)
+        _upcoming_cache = (datetime.now(), df)
+        return df
+
+    @staticmethod
+    def _parse_upcoming_records(records):
+        """將未來拍賣記錄解析為 DataFrame（以 auction_date 為 index）。"""
+        df = pd.DataFrame(records)
+
+        # API 會回傳所有欄位；手動過濾為需要的欄位
+        existing_cols = [c for c in _UPCOMING_API_COLUMNS if c in df.columns]
+        df = df[existing_cols]
+
+        # API 使用 "null" 字串表示空值，轉換為 NaN
+        df.replace("null", pd.NA, inplace=True)
+
+        # 轉換日期欄位
+        for col in _UPCOMING_DATE_COLUMNS:
+            df[col] = pd.to_datetime(df[col])
+
+        # 轉換數值欄位（offering_amt 單位為百萬美元）
+        if "offering_amt" in df.columns:
+            df["offering_amt"] = pd.to_numeric(df["offering_amt"], errors="coerce")
+
+        # 依拍賣日排序並設為 index
+        df = df.sort_values("auction_date")
+        df.set_index("auction_date", inplace=True)
+
+        return df
 
     def _calculate_debt_maturity(self, start_date: datetime, end_date: datetime) -> pd.DataFrame:
         """計算指定日期範圍內到期的債務規模，依債券類型分類。

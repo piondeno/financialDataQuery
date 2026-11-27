@@ -30,18 +30,17 @@ df = query("yahoo", "AAPL", output="dataframe")
 
 ## API
 
-### `query(source, symbol, start=None, end=None, sub_field=None, frequency=None, output="json", use_cache=True)`
+### `query(source, symbol, start=None, end=None, sub_field=None, frequency=None, output="json")`
 
 | 參數 | 類型 | 說明 |
 |------|------|------|
-| `source` | `str` | 資料來源名稱：`"yahoo"`, `"fred"`, `"stooq"`, `"akshare"`, `"finra_margin"`, `"ici"`, `"tw_eco"`, `"tw_pmi"`, `"macroMicro"`, `"usTreasuryApi"`, `"multpl"`, `"moea"`, `"zillow"`, `"optioncharts"`, `"mql5"`, `"eulerpool"`, `"investing"`, `"investing_pmi"` |
+| `source` | `str` | 資料來源名稱：`"yahoo"`, `"fred"`, `"stooq"`, `"akshare"`, `"finra_margin"`, `"ici"`, `"tw_eco"`, `"tw_pmi"`, `"macroMicro"`, `"usTreasuryApi"`, `"multpl"`, `"moea"`, `"zillow"`, `"optioncharts"`, `"mql5"`, `"eulerpool"`, `"investing"`, `"investing_pmi"`, `"jpInterTransactions"` |
 | `symbol` | `str \| list[str]` | 商品代碼，或代號清單進行批量查詢 |
 | `start` | `str` | 開始日期 `YYYY-MM-DD`，可選 |
 | `end` | `str` | 結束日期 `YYYY-MM-DD`，可選 |
 | `sub_field` | `str` | 指定回傳欄位，可選 |
 | `frequency` | `str` | 資料頻率，可選 |
 | `output` | `str` | 輸出格式：`"json"`（預設）或 `"dataframe"` |
-| `use_cache` | `bool` | 是否使用記憶體 + 磁碟快取，預設 `True` |
 
 **回傳：**
 - `output="json"` → `dict[str, list[dict]]`
@@ -64,24 +63,15 @@ df = query("yahoo", "AAPL", output="dataframe")
 ### 其他公開函數
 
 ```python
-from financial_data_query import list_sources, register_source, clear_cache, clear_disk_cache
+from financial_data_query import list_sources, register_source
 
 # 列出所有已註冊的資料來源
 list_sources()
-
-# 清除記憶體快取
-clear_cache()
-
-# 清除舊的磁碟快取（保留今天）
-clear_disk_cache()
 ```
 
 ### 快取機制
 
-所有資料來源皆啟用磁碟快取。資料首次下載時儲存完整歷史，後續查詢從快取截取日期範圍。
-
-- **記憶體快取**：同行程內的 LRU 快取（`clear_cache()` 清除）
-- **磁碟快取**：SQLite 檔，按日輪替，檔名 `YYYY-MM-DD.db`（`clear_disk_cache()` 清除舊檔）
+本專案**無快取機制**。每次查詢都直接從資料源即時抓取完整資料，再依日期範圍截取回傳。
 
 ## 支援的資料來源
 
@@ -349,34 +339,50 @@ result = query("ici", ["mmf_gov_total", "mmf_prime_total", "mmf_taxexempt_total"
 
 - 底層：`undetected_chromedriver` + Selenium 網頁爬蟲
 - 免 API key，需要 Chrome 瀏覽器
-- 資料來源：國家發展委員會景氣偵測系統 (https://index.ndc.gov.tw/n/zh_tw/data/eco#/)
+- 資料來源：國家發展委員會景氣偵測系統 (https://index.ndc.gov.tw/n/zh_tw/data/eco/index#/)
 - 資料範圍：1982-01 至今，每月更新
 
 **Symbols：**
 
 | Symbol | 說明 |
 |--------|------|
-| `景氣對策信號(燈號)` | 景氣燈號 |
-| `景氣對策信號(分)` | 景氣對策信號綜合分數 |
 | `領先指標綜合指數(點)` | 領先指標綜合指數 |
 | `領先指標不含趨勢指數(點)` | 領先指標不含趨勢 |
+| `外銷訂單動向指數(以家數計)` | 外銷訂單動向指數 |
+| `貨幣總計數 M1B(百萬元)` | 貨幣總計數 M1B |
+| `股價指數(Index 1966=100)` | 股價指數 |
+| `工業及服務業受僱員工淨進入率(%)` | 工業及服務業淨進入率 |
+| `建築物開工樓地板面積(千平方公尺)` | 建築物開工樓地板面積 |
+| `半導體設備進口值(新台幣百萬元)` | 半導體設備進口值 |
 | `同時指標綜合指數(點)` | 同時指標綜合指數 |
 | `同時指標不含趨勢指數(點)` | 同時指標不含趨勢 |
+| `工業生產指數(Index 2021=100)` | 工業生產指數 |
+| `電力(企業)總用電量(十億度)` | 電力總用電量 |
+| `製造業銷售量指數(Index 2021=100)` | 製造業銷售量指數 |
+| `批發、零售及餐飲業營業額(十億元)` | 批發零售餐飲營業額 |
+| `工業及服務業加班工時(小時)` | 加班工時 |
+| `海關出口值(十億元)` | 海關出口值 |
+| `機械及電機設備進口值(十億元)` | 機械電機設備進口值 |
 | `落後指標綜合指數(點)` | 落後指標綜合指數 |
 | `落後指標不含趨勢指數(點)` | 落後指標不含趨勢 |
+| `失業率(%)` | 失業率 |
+| `製造業單位產出勞動成本指數(Index 2021=100)` | 單位產出勞動成本指數 |
+| `五大銀行新承做放款平均利率(百分點)` | 五大銀行放款平均利率 |
+| `全體金融機構放款與投資(10億元)` | 金融機構放款與投資 |
+| `製造業存貨價值(千元)` | 製造業存貨價值 |
 
 ```python
 # 安裝額外依賴
 pip install -e ".[tw_ndc]"
 
-# 查詢景氣綜合分數
-result = query("tw_eco", "景氣對策信號(分)")
+# 查詢領先指標綜合指數
+result = query("tw_eco", "領先指標綜合指數(點)")
 
 # 指定日期範圍
-result = query("tw_eco", "景氣對策信號(分)", start="2020-01", end="2024-12")
+result = query("tw_eco", "領先指標綜合指數(點)", start="2020-01", end="2024-12")
 
 # 批量查詢多個指標
-result = query("tw_eco", ["景氣對策信號(燈號)", "領先指標綜合指數(點)"])
+result = query("tw_eco", ["領先指標綜合指數(點)", "失業率(%)"])
 ```
 
 ### NCD 台灣 PMI (`"tw_pmi"`)
@@ -450,6 +456,9 @@ python -c "from financial_data_query.sources.macroMicro import macroMicroSymbolL
 |--------|------|
 | `china-dr007` | 404 Not Found |
 | `china-reverse-repo-rate-7-day` | 中國-逆回購利率(日數據)-7天期 | 數據 |
+| `ism-manufacturing-customersinventories` | US - ISM Purchasing Managers Index [PMI] - Customers' Inventories | Series |
+| `ism-manufacturing-neworders` | US - ISM Purchasing Managers Index [PMI] - New Order | Series |
+| `ism-pmi` | US - ISM Manufacturing Purchasing Managers Index [Manufacturing PMI] | Series |
 | `us-new-tenant-rent-index` | US - New Tenant Rent Index | Series |
 <!-- MACROMICRO_SYMBOLS_END -->
 
@@ -469,6 +478,7 @@ result = query("macroMicro", ["china-reverse-repo-rate-7-day", "cn-dr007"])
 - 底層：US Treasury Fiscal Data API
 - 免 API key
 - 資料來源：https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/auctions_query
+- 未來拍賣來源：https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/upcoming_auctions
 - 資料範圍：1970 年至今，每週更新（拍賣日）
 
 **商品代號：**
@@ -488,8 +498,22 @@ result = query("macroMicro", ["china-reverse-repo-rate-7-day", "cn-dr007"])
 | `bond_30y` | 30 年 | T-Bond（國庫券） |
 | `allBond` | 所有期限 | 回傳日期範圍內的所有拍賣資料 |
 | `debtMaturity` | 到期債務分析 | 配合 `start`（預設今天）和 `end`（**必填**）指定到期日期範圍 |
+| `upcomingAuctions` | 未來拍賣 | 查詢未來即將發行與拍賣的美國公債，`start`（預設今天）/`end` 依拍賣日篩選 |
 
 **到期分析回傳欄位：** `T_Bills`, `T_Notes`, `T_Bonds`, `TIPS`, `FRNs`（單位：美元，單行 DataFrame）
+
+**未來拍賣回傳欄位（`upcomingAuctions`）：** 以 `auction_date`（拍賣日）為 index
+
+| 欄位 | 說明 |
+|------|------|
+| `record_date` | 排程記錄日 |
+| `security_type` | 券別（Bill / Note / Bond / TIPS Note / CMB） |
+| `security_term` | 期限（例：2-Year, 4-Week） |
+| `reopening` | 是否 reopening（Yes / No） |
+| `cusip` | CUSIP 代號 |
+| `offering_amt` | 發行金額（單位：百萬美元；未定時為空值） |
+| `announcemt_date` | 公告日（API 原始拼字） |
+| `issue_date` | 發行日 |
 
 **回傳欄位：**
 
@@ -537,6 +561,12 @@ result = query("usTreasuryApi", "allBond", start="2024-01-01", end="2024-12-31")
 
 # 查詢 24 個月內到期的債務
 result = query("usTreasuryApi", "debtMaturity", end="2026-12-31")
+
+# 查詢未來即將拍賣的美國公債（預設今天之後）
+result = query("usTreasuryApi", "upcomingAuctions")
+
+# 查詢指定日期範圍內的未來拍賣
+result = query("usTreasuryApi", "upcomingAuctions", start="2026-08-20", end="2026-12-31")
 
 # 批量查詢多個期限
 result = query("usTreasuryApi", ["note_2y", "note_10y", "bond_30y"])
@@ -752,11 +782,11 @@ result = query("mql5", ["eu_markit_composite_pmi", "china_caixin_composite_pmi",
 
 ### Eulerpool (`"eulerpool"`)
 
-- 底層：`requests` + `cryptography`（AES-256-GCM 解密）
+- 底層：`curl_cffi`（Chrome TLS 指紋，繞過 Cloudflare bot challenge）+ `cryptography`（AES-256-GCM 解密）
 - 免 API key
 - 資料來源：Eulerpool (https://eulerpool.com)
 - 資料範圍：2012 年至今，每月更新
-- 技術特點：強制 IPv6 連線，被擋時自動輪換 IPv6 位址（nmcli 斷線/重連，最多 3 次），batch 查詢間隔 8~15 秒隨機延遲
+- 技術特點：以瀏覽器指紋發送請求（一般 `requests` 會被 Cloudflare 回 403），被限流時自動輪換 IPv6 位址（nmcli 斷線/重連，最多 3 次），batch 查詢間隔 8~15 秒隨機延遲
 
 **Symbols：**
 
@@ -790,8 +820,8 @@ result = query("eulerpool", ["ism_mfg_deliveries", "ism_mfg_new_orders", "ism_mf
 
 **注意事項：**
 - 數值 >50 表示擴張（交貨加快），<50 表示收縮
-- API 僅支援 IPv6，自動強制 IPv6 連線
-- 被限流時自動輪換 IPv6 位址（最多 3 次）
+- eulerpool.com 位於 Cloudflare 之後：非瀏覽器 TLS 指紋（`requests`/`urllib3`）會被回 HTTP 403 + `Just a moment...`，必須用 `curl_cffi` 的 `impersonate="chrome"`
+- 被限流時自動輪換 IPv6 位址（最多 3 次）；Cloudflare 的 bot challenge 與 IP 無關，輪換位址無法解決
 - 批量查詢時各 symbol 間自動加入 8~15 秒隨機延遲
 
 ### Investing.com CDS (`"investing"`)
@@ -799,7 +829,7 @@ result = query("eulerpool", ["ism_mfg_deliveries", "ism_mfg_new_orders", "ism_mf
 - 底層：`cloudscraper` 繞過 Cloudflare
 - 免 API key
 - 資料來源：https://www.investing.com/rates-bonds/world-cds
-- 資料點上限：160 筆（API 限制）
+- 以 `period=MAX` 回傳全部歷史資料，不受 160 筆限制（實測 US CDS 日線自 2008 年起共 4000+ 筆）
 
 **Symbols：**
 
@@ -852,8 +882,8 @@ result = query("investing", ["us_cds_5y", "italy_cds_5y", "bofa_cds_5y"])
 ```
 
 **注意事項：**
-- 預設頻率 `daily`，最多 160 筆交易日資料（約 8 個月）
-- `monthly` 可取得約 13 年歷史資料
+- 預設頻率 `daily`，搭配 `period=MAX` 回傳全部歷史（US CDS 自 2008 年起）
+- 底層 API 仍需 `pointscount=160`，但 `period=MAX` 會使 API 無視該限制回傳全部資料
 - `sub_field` 支援 `open`、`high`、`low`、`close`（預設 `close`）
 
 ### Investing.com PMI (`"investing_pmi"`)
@@ -903,6 +933,45 @@ result = query("investing_pmi", [
 - 僅支援已確認 event ID 的 symbol（`_SYMBOL_MAP` 中非 `None` 者）
 - 未確認的 symbol 需先呼叫 `update_event_id()` 設定 slug 與 event ID
 - 因瀏覽器渲染限制，首次查詢約需 5-8 秒
+
+### 日本 MOF 國際證券交易 (`"jpInterTransactions"`)
+
+- 底層：`requests` 直接下載 MOF CSV
+- 免 API key，無需瀏覽器
+- 資料來源：日本財務省 (https://www.mof.go.jp/policy/international_policy/reference/itn_transactions_in_securities/)
+- 資料範圍：2005-01 至今，每週更新
+- 單位：億日元 (100 million Yen)
+
+**Symbols：**
+
+| Symbol | 說明 |
+|--------|------|
+| `all` | 全部資料（單一 CSV，無其他 symbol） |
+
+**回傳欄位（18 個）：**
+
+| 欄位 | 說明 |
+|------|------|
+| `outward_equity_acq` / `dis` / `net` | 對外證券投資 - 股票 |
+| `outward_lt_debt_acq` / `dis` / `net` | 對外證券投資 - 長期債券 |
+| `outward_st_debt_acq` / `dis` / `net` | 對外證券投資 - 短期債券 |
+| `inward_equity_acq` / `dis` / `net` | 對內證券投資 - 股票 |
+| `inward_lt_debt_acq` / `dis` / `net` | 對內證券投資 - 長期債券 |
+| `inward_st_debt_acq` / `dis` / `net` | 對內證券投資 - 短期債券 |
+
+- `acq` = 取得 (acquired)、`dis` = 處分 (disposed)、`net` = 淨額 (acquired - disposed)
+- 正值表示淨買入，負值表示淨賣出
+
+```python
+# 查詢全部資料
+result = query("jpInterTransactions", "all")
+
+# 指定日期範圍
+result = query("jpInterTransactions", "all", start="2025-01-01", end="2025-12-31")
+
+# 指定欄位：日本投資者對外淨買入股票
+result = query("jpInterTransactions", "all", sub_field="outward_equity_net")
+```
 
 ## 設定
 

@@ -20,6 +20,26 @@ class FredFetcher(DataSourceFetcher):
     """
 
     source_name = "fred"
+    # 不同 FRED series_id 有不同單位，用 _symbol_unit_map 分別定義
+    _symbol_unit_map = {
+        "gdp": "usd_billion", "gdpca": "pct", "gdpdef": "index_pts", "gdpnow": "pct",
+        "unrate": "pct", "payems": "thousands",
+        "fedfunds": "pct", "dprimer": "pct", "dff": "pct",
+        "dgs10": "pct", "dgs2": "pct", "dgs3mo": "pct", "dgs1": "pct", "dgs30": "pct",
+        "t5yie": "pct", "t10yie": "pct",
+        "cpi": "index_pts", "cpilfesl": "index_pts", "cpiaucsl": "index_pts",
+        "ppi": "index_pts",
+        "sp500": "index_pts", "djia": "index_pts",
+        "vix": "index_pts",
+        "ahe": "usd", "awhman": "hours",
+        "unemploy": "thousands", "clf16ov": "thousands", "emrat": "pct", "civpart": "pct",
+        "m2sl": "usd_billion",
+        "busloans": "usd_billion", "totci": "usd_billion",
+        "invest": "usd_billion", "export": "usd_billion", "imports": "usd_billion",
+        "umcsent": "index_pts", "cbbci": "index_pts",
+        "houst": "thousands", "permits": "thousands", "csusphpi": "index_pts",
+        "dtc1": "pct",
+    }
 
     def validate_config(self) -> bool:
         return get_config("FRED_API_KEY") is not None
@@ -60,6 +80,21 @@ class FredFetcher(DataSourceFetcher):
 
         data = self._fetch_raw(params)
         observations = data.get("observations", [])
+        count = data.get("count")
+
+        # BUG FIX (2026-08-03): FRED 回應 meta 含權威的 `count`（符合過濾條件的觀測總數）。
+        # 若回應 body 被截斷（網路中斷、伺服器不穩），len(observations) < count。
+        # 把截斷回應寫入快取會永久污染磁碟快取：之後每次查詢都命中殘缺資料、永不回源補齊
+        # （2026-08-03 實際事故：CPILFESL 只存到 2022-12、PCEPILFE 缺 2023-01~2025-05，
+        # 導致報告圖表出現空洞與錯位）。
+        # 因此：count 不一致時直接拋錯，讓呼叫端重試；只有完整回應才會進入快取。
+        if count is not None and len(observations) != count:
+            raise FetchError(
+                f"FRED 回應截斷: series='{symbol}' 預期 {count} 筆觀測, 實際收到 {len(observations)} 筆"
+            )
+
+        if count == 0:
+            raise FetchError(f"FRED series '{symbol}' 沒有資料 (count=0)")
 
         if not observations:
             raise FetchError(f"No data returned for FRED series '{symbol}'")

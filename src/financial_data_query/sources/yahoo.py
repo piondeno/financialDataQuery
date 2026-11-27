@@ -23,6 +23,9 @@ class YahooFetcher(DataSourceFetcher):
     """
 
     source_name = "yahoo"
+    # OHLCV 各欄位單位不同: 價格用 usd，成交量用 shares
+    # key 用 lowercase 以匹配 _df_to_json() 的 lowercase 輸出
+    _column_units = {"open": "usd", "high": "usd", "low": "usd", "close": "usd", "volume": "shares"}
     _FREQUENCY_MAP = FREQUENCY_YAHOO_INTERVALS
 
     def fetch(

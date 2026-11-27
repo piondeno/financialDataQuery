@@ -1,6 +1,6 @@
 import pytest
 import pandas as pd
-from financial_data_query import query, register_source, clear_cache
+from financial_data_query import query, register_source
 from financial_data_query.base import DataSourceFetcher
 
 
@@ -31,17 +31,10 @@ class MockFetcher(DataSourceFetcher):
         return results
 
 
-@pytest.fixture(autouse=True)
-def cleanup():
-    clear_cache()
-    yield
-
-
 @pytest.fixture
 def mock_fetcher():
     register_source(MockFetcher)
     f = MockFetcher()
-    # Replace the registered instance with our test instance
     from financial_data_query.registry import Registry
     Registry._fetchers["mock"] = f
     return f
@@ -113,16 +106,3 @@ class TestErrorPropagation:
         register_source(FailingFetcher)
         with pytest.raises(Exception):
             query("failing", ["A", "B"])
-
-
-class TestBatchCaching:
-    def test_cached_symbols_not_fetched_again(self, mock_fetcher):
-        query("mock", "AAPL")
-        mock_fetcher.batch_calls.clear()
-        mock_fetcher.fetch_calls.clear()
-
-        result = query("mock", ["AAPL", "TSLA"])
-        assert "AAPL" in result
-        assert "TSLA" in result
-        assert "TSLA" in mock_fetcher.batch_calls[0]
-        assert "AAPL" not in mock_fetcher.batch_calls[0]

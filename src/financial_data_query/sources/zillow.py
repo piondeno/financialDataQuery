@@ -41,6 +41,7 @@ class ZillowFetcher(DataSourceFetcher):
     """
 
     source_name = "zillow"
+    _default_unit = "usd"
     # Full data caching: CSV download returns ALL historical data; no date filtering on API side.
     # _fetches_full_data = True: disk cache stores the complete data;
     # query layer filters by start/end on each read.

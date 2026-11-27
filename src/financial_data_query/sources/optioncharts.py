@@ -30,6 +30,7 @@ class OptionchartsFetcher(DataSourceFetcher):
     """
 
     source_name = "optioncharts"
+    _column_units = {"close price": "usd", "option volume total": "shares", "option volume put-call ratio": "ratio", "oi total": "contracts", "oi put-call ratio": "ratio"}
     # Full data caching: API returns ALL historical data with period="max"; no date params.
     # _fetches_full_data = True: disk cache stores the complete data;
     # query layer filters by start/end on each read.

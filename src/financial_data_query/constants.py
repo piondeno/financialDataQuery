@@ -5,9 +5,6 @@ DATE_FORMAT = "%Y-%m-%d"
 MONTH_FORMAT = "%Y-%m"
 ICI_DATE_FORMAT = "%m/%d/%Y"
 
-# Default in-memory cache size
-_DEFAULT_CACHE_SIZE = 128
-
 # Auto-frequency thresholds: days span -> frequency
 _DAILY_THRESHOLD_DAYS = 365
 _WEEKLY_THRESHOLD_DAYS = 1825  # ~5 years

@@ -48,6 +48,7 @@ class MoeaFetcher(DataSourceFetcher, ABC):
     """
 
     source_name = "moea"
+    _default_unit = "usd"
     base_url = "https://service.moea.gov.tw/EE520/investigate/InvestigateBA.aspx"
     _full_data_cache: dict = {}
 

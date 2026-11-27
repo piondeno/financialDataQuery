@@ -51,6 +51,7 @@ class StooqFetcher(DataSourceFetcher):
     """
 
     source_name = "stooq"
+    _column_units = {"open": "usd", "high": "usd", "low": "usd", "close": "usd", "volume": "shares"}
 
     _FREQUENCY_MAP = _FREQUENCY_TO_VALUE
 

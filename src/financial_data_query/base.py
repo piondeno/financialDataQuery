@@ -23,47 +23,6 @@ def _filter_by_date(df: pd.DataFrame, start: str | None, end: str | None) -> pd.
     return df
 
 
-def _check_cache_gaps(
-    df: pd.DataFrame,
-    start: str | None,
-    end: str | None,
-    frequency: str | None,
-) -> bool:
-    """Return True if cached data has suspicious gaps within the requested range.
-
-    Used to detect when disk cache contains disjoint date ranges (e.g., 2020 + 2022)
-    but not the data for an intermediate period (e.g., 2021) — the filter would return
-    empty/partial results even though covers_start and covers_end both evaluate True.
-    """
-    if df.empty:
-        return True
-    if len(df) < 3:
-        return False
-
-    # Ensure DatetimeIndex for diff computation
-    idx = df.index
-    if not isinstance(idx, pd.DatetimeIndex):
-        idx = pd.to_datetime(idx, errors="coerce")
-        if idx.isna().any():
-            return False  # Can't check gaps with invalid dates
-    diffs = idx.to_series().diff().dt.days.dropna()
-    if diffs.empty:
-        return False
-
-    median_diff = diffs.median()
-
-    if frequency in ("daily", None):
-        threshold = max(median_diff * 2, 7)
-    elif frequency == "weekly":
-        threshold = max(median_diff * 2, 21)
-    elif frequency == "monthly":
-        threshold = max(median_diff * 2, 60)
-    else:
-        return False
-
-    return bool((diffs > threshold).any())
-
-
 def _retry_fetch(fetch_func, max_retries=3):
     """Retry a fetch function with exponential backoff. Shared across all fetchers."""
     last_exc = None
@@ -97,34 +56,27 @@ def validate_symbol(symbol: str, symbol_map: dict, source_name: str) -> None:
 class DataSourceFetcher(ABC):
     """Abstract base class for all data source fetchers.
 
-    Subclasses set _fetches_full_data to control caching behavior:
+    === Unit Suffix System (LLM 友善輸出) ===
+    為避免 LLM 因缺乏單位資訊而誤解數值，可在 subclass 定義以下 class attribute 之一，
+    系統將在 JSON/DataFrame 輸出時自動在欄位名稱附加單位 suffix:
 
-    _fetches_full_data = True:
-        batch_fetch() returns the API's complete response WITHOUT date filtering.
-        The query layer (_batch_query) is responsible for filtering by start/end.
+    1. _default_unit: str
+       所有欄位共用同一個單位。適用於整個 source 的數值單位一致的情況。
+       e.g.  _default_unit = "index_pts"   → "value" → "value_index_pts"
 
-        Cache flow:
-            1. Check in-memory cache (LRU, key includes start/end)
-            2. Check disk per-symbol cache (stores FULL data, key is source+symbol)
-            3. If disk hit: validate _expected_columns, filter by date range, return
-            4. If disk miss: fetch full data from API → store full data to disk → filter → return
-            5. Cross-process lock double-check: re-read disk cache after lock, filter
+    2. _column_units: dict[str, str]
+       各欄位有不同的單位。key 為欄位名稱 (建議 lowercase)，value 為單位 suffix。
+       e.g.  _column_units = {"close": "usd", "volume": "shares"}
+             → "Close" → "Close_usd", "Volume" → "Volume_shares"
 
-        Disk write: direct overwrite (the stored data is already complete, no merge needed)
+    3. _symbol_unit_map: dict[str, str | dict]
+       不同 symbol 回傳不同單位。value 可為 str (全部欄位) 或 dict (各欄位不同)。
+       e.g.  _symbol_unit_map = {"gdp": "usd_billion", "unrate": "pct"}
+             → query("fred", "gdp")  → "value" → "value_usd_billion"
+             → query("fred", "unrate") → "value" → "value_pct"
 
-        Sources: MacroMicro, Multpl, Zillow, Optioncharts, Finra, ICI, UsTreasury
-
-    _fetches_full_data = False (default):
-        batch_fetch() returns pre-filtered data — the API itself supports date parameters.
-
-        Cache flow:
-            1. Check in-memory cache
-            2. Check disk per-symbol cache
-            3. If disk miss: fetch filtered data from API → merge with existing cache → return
-
-        Disk write: merge with existing (concat + dedup + sort) for incremental updates
-
-        Sources: Yahoo, FRED, Stooq, AkShare
+    三者可並存，優先級: _symbol_unit_map > _column_units > _default_unit
+    詳見 __init__.py 的 _resolve_unit_info()。
     """
 
     source_name: str = ""
@@ -153,10 +105,6 @@ class DataSourceFetcher(ABC):
 
         Default implementation calls fetch() for each symbol sequentially.
         Subclasses may override to optimize (e.g., shared browser session).
-
-        NOTE: For _fetches_full_data = True fetchers, this method MUST return the API's
-        complete response WITHOUT date filtering. The disk cache stores the full data,
-        and the query layer (_batch_query) filters by start/end after reading from cache.
         """
         results = {}
         for symbol in symbols:

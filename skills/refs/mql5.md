@@ -16,6 +16,7 @@ MQL5 經濟日曆 PMI 數據，含今值/預測值/前值。免 API key，無需
 | `china_manufacturing_pmi` | 中國製造業 PMI |
 | `china_caixin_manufacturing_pmi` | 中國財新製造業 PMI |
 | `japan_markit_composite_pmi` | 日本 Markit 綜合 PMI |
+| `japan_nikkei_manufacturing_pmi` | 日本日經製造業 PMI |
 | `brazil_markit_composite_pmi` | 巴西 Markit 綜合 PMI |
 | `aus_cba_composite_pmi` | 澳洲 CBA 綜合 PMI |
 | `us_markit_composite_pmi` | 美國 Markit 綜合 PMI |

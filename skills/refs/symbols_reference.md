@@ -97,10 +97,11 @@
 | 美股 | `aapl.us` | Apple |
 | 美股 | `tsla.us` | Tesla |
 | 美股 | `msft.us` | Microsoft |
-| 指數 | `sp500.c` | S&P 500 |
+| 指數 | `^USLC` | U.S. Large Cap CFD |
 | 指數 | `dx.c` | 美元指數 |
 | 匯率 | `usdeurf.f` | 歐元兌美元 |
-| 期貨 | `gold.cf` | 黃金期貨 |
+| 現貨 | `xauusd` | 黃金現貨 |
+| 現貨 | `xagusd` | 白銀現貨 |
 | 加密貨幣 | `btcusd.cc` | 比特幣 |
 
 呼叫格式：`{"source":"stooq","symbols":["aapl.us"]}`
@@ -133,6 +134,7 @@
 | 長期國庫債券 (Bond) | `bond_30y` | 30 年期公債 |
 | 全部品種 | `allBond` | 所有期限公債 |
 | 到期分析 | `debtMaturity` | 到期債務分析（配合 `start`/`end` 指定日期範圍，`start` 預設今天，`end` 必填） |
+| 未來拍賣 | `upcomingAuctions` | 未來即將發行與拍賣的美國公債（`start` 預設今天，依拍賣日篩選） |
 
 呼叫格式：`{"source":"usTreasuryApi","symbols":["note_10y"]}`
 
@@ -178,14 +180,30 @@
 
 | 類別 | 代號 | 中文說明 |
 |------|------|---------|
-| 燈號 | `景氣對策信號(燈號)` | 景氣對策信號（燈號） |
-| 分數 | `景氣對策信號(分)` | 景氣對策信號（分數） |
 | 領先 | `領先指標綜合指數(點)` | 領先指標綜合指數 |
 | 領先 | `領先指標不含趨勢指數(點)` | 領先指標不含趨勢指數 |
+| 領先 | `外銷訂單動向指數(以家數計)` | 外銷訂單動向指數 |
+| 領先 | `貨幣總計數 M1B(百萬元)` | 貨幣總計數 M1B |
+| 領先 | `股價指數(Index 1966=100)` | 股價指數 |
+| 領先 | `工業及服務業受僱員工淨進入率(%)` | 工業及服務業淨進入率 |
+| 領先 | `建築物開工樓地板面積(千平方公尺)` | 建築物開工樓地板面積 |
+| 領先 | `半導體設備進口值(新台幣百萬元)` | 半導體設備進口值 |
 | 同時 | `同時指標綜合指數(點)` | 同時指標綜合指數 |
 | 同時 | `同時指標不含趨勢指數(點)` | 同時指標不含趨勢指數 |
+| 同時 | `工業生產指數(Index 2021=100)` | 工業生產指數 |
+| 同時 | `電力(企業)總用電量(十億度)` | 電力總用電量 |
+| 同時 | `製造業銷售量指數(Index 2021=100)` | 製造業銷售量指數 |
+| 同時 | `批發、零售及餐飲業營業額(十億元)` | 批發零售餐飲營業額 |
+| 同時 | `工業及服務業加班工時(小時)` | 加班工時 |
+| 同時 | `海關出口值(十億元)` | 海關出口值 |
+| 同時 | `機械及電機設備進口值(十億元)` | 機械電機設備進口值 |
 | 落後 | `落後指標綜合指數(點)` | 落後指標綜合指數 |
 | 落後 | `落後指標不含趨勢指數(點)` | 落後指標不含趨勢指數 |
+| 落後 | `失業率(%)` | 失業率 |
+| 落後 | `製造業單位產出勞動成本指數(Index 2021=100)` | 單位產出勞動成本指數 |
+| 落後 | `五大銀行新承做放款平均利率(百分點)` | 五大銀行放款平均利率 |
+| 落後 | `全體金融機構放款與投資(10億元)` | 金融機構放款與投資 |
+| 落後 | `製造業存貨價值(千元)` | 製造業存貨價值 |
 
 呼叫格式：`{"source":"tw_eco","symbols":["領先指標綜合指數(點)"]}`
 
@@ -446,6 +464,7 @@ OptionCharts 選擇權歷史數據（日頻），支援 `frequency` 參數做週
 | PMI | `china_manufacturing_pmi` | 中國製造業 PMI（今值/預測值/前值） |
 | PMI | `china_caixin_manufacturing_pmi` | 中國財新製造業 PMI（今值/預測值/前值） |
 | PMI | `japan_markit_composite_pmi` | 日本 Markit 綜合 PMI（今值/預測值/前值） |
+| PMI | `japan_nikkei_manufacturing_pmi` | 日本日經製造業 PMI（今值/預測值/前值） |
 | PMI | `brazil_markit_composite_pmi` | 巴西 Markit 綜合 PMI（今值/預測值/前值） |
 | PMI | `aus_cba_composite_pmi` | 澳洲 CBA 綜合 PMI（今值/預測值/前值） |
 | PMI | `us_markit_composite_pmi` | 美國 Markit 綜合 PMI（今值/預測值/前值） 看清全美經濟全貌的終極指標|
@@ -460,7 +479,7 @@ OptionCharts 選擇權歷史數據（日頻），支援 `frequency` 參數做週
 
 ## 資料源：`eulerpool`
 
-> 資料來源：Eulerpool (https://eulerpool.com)｜AES-256-GCM 加密 API｜強制 IPv6｜自動 IP 輪換
+> 資料來源：Eulerpool (https://eulerpool.com)｜AES-256-GCM 加密 API｜`curl_cffi` Chrome 指紋繞過 Cloudflare｜限流時自動 IP 輪換
 
 | 類別 | 代號 | 中文說明 |
 |------|------|---------|
@@ -487,7 +506,7 @@ OptionCharts 選擇權歷史數據（日頻），支援 `frequency` 參數做週
 
 ## 資料源：`investing`
 
-底層：`cloudscraper` 繞過 Cloudflare 調用 investing.com API。免 API key。資料點上限 160 筆。
+底層：`cloudscraper` 繞過 Cloudflare 調用 investing.com API。免 API key。以 `period=MAX` 回傳全部歷史（不受 160 筆限制）。
 
 ### 主權 CDS 5Y
 
@@ -559,4 +578,34 @@ OptionCharts 選擇權歷史數據（日頻），支援 `frequency` 參數做週
 - 從 SVG chart tooltip 提取，無需路徑解析或座標校準
 - 僅支援已確認 event ID 的 symbol（上表所列）；未確認者需先呼叫 `update_event_id()`
 - 首次查詢約需 5-8 秒（瀏覽器啟動 + 圖表渲染）
+
+---
+
+## 資料源：`jpInterTransactions`
+
+日本財務省國際證券交易統計（週頻，單位：億日元）。`sub_field` 可用於選取單一欄位。
+
+| 類別 | 代號 | 說明 |
+|------|------|------|
+| 全部 | `all` | 全部資料（唯一 symbol） |
+
+**回傳欄位：** 18 個欄位，格式為 `{outward|inward}_{equity|lt_debt|st_debt}_{acq|dis|net}`
+
+**主要欄位速查：**
+
+| 欄位 | 說明 |
+|------|------|
+| `outward_equity_net` | 日本對外股票投資淨額 |
+| `outward_lt_debt_net` | 日本對外長期債券投資淨額 |
+| `outward_st_debt_net` | 日本對外短期債券投資淨額 |
+| `inward_equity_net` | 外資對日本股票投資淨額 |
+| `inward_lt_debt_net` | 外資對日本長期債券投資淨額 |
+| `inward_st_debt_net` | 外資對日本短期債券投資淨額 |
+
+呼叫格式：`{"source":"jpInterTransactions","symbols":["all"]}`
+
+**注意事項：**
+- 無需安裝額外依賴
+- 資料範圍：2005-01 至今，每週更新
+- 日期以每週結束日（週六）標記
 

@@ -66,6 +66,7 @@ def _camofox_api(method: str, path: str, body: dict | None = None) -> dict:
 
 class InvestingPmiFetcher(DataSourceFetcher):
     source_name = "investing_pmi"
+    _default_unit = "index_pts"
     _fetches_full_data = True
 
     def __init__(self):
@@ -93,13 +94,7 @@ class InvestingPmiFetcher(DataSourceFetcher):
         url = f"{_BASE_URL}/{slug}-{event_id}"
 
         data = self._fetch_pmi_data(url)
-        df = self._build_dataframe(data)
-
-        if start:
-            df = df[df.index >= pd.Timestamp(start)]
-        if end:
-            df = df[df.index <= pd.Timestamp(end)]
-        return df
+        return self._build_dataframe(data)
 
     def warmup(self) -> None:
         status = _camofox_api("GET", "/")

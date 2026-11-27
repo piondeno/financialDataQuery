@@ -23,9 +23,9 @@ pip install -e ".[stooq]"
 | 市場 | 後綴 | 範例 |
 |------|------|------|
 | 美股 | `.us` | `"aapl.us"` |
-| 指數 | `.c` | `"sp500.c"`, `"dx.c"`（美元指數） |
+| 指數 | `.c` | `"dx.c"`（美元指數） |
 | 匯率 | `.f` | `"usdeurf.f"` |
-| 期貨 | `.cf` | `"gold.cf"` |
+| 期貨 | `.cf` | （`gold.cf` 已失效，改用現貨 `xauusd`） |
 | 加密貨幣 | `.cc` | `"btcusd.cc"` |
 
 ## 使用範例
@@ -39,8 +39,8 @@ result = query("stooq", ["aapl.us", "tsla.us", "msft.us"], start="2024-01-01", e
 # 查詢美元指數
 result = query("stooq", "dx.c", frequency="1wk")
 
-# 查詢黃金期貨
-result = query("stooq", "gold.cf", start="2024-01-01", frequency="1mo")
+# 查詢黃金現貨
+result = query("stooq", "xauusd", start="2024-01-01", frequency="1mo")
 
 # 查詢比特幣
 result = query("stooq", "btcusd.cc", frequency="1d")

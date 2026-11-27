@@ -24,6 +24,7 @@ class FinraMarginFetcher(DataSourceFetcher):
     """
 
     source_name = "finra_margin"
+    _default_unit = "usd_billion"
     # Full data caching: API returns a static Excel with ALL historical data.
     # _fetches_full_data = True: disk cache stores the complete DataFrame;
     # query layer filters by start/end on each read.

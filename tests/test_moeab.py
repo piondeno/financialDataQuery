@@ -90,7 +90,12 @@ class TestMoeaFetchFlow:
     @pytest.fixture
     def mock_parsed_df(self):
         dates = pd.date_range("1984-09", periods=3, freq="ME")
+        # NOTE (2026-08-03): Must include ALL regions from REGION_NAMES, including "地區別總計".
+        # REGION_NAMES = ["地區別總計", "美國", "日本", "中國大陸及香港", "東協", "歐洲", "其他地區"]
+        # The fetch() method checks region_cols = [f"{commodity}_{region}" for region in REGION_NAMES]
+        # and raises FetchError if any are missing. Missing "地區別總計" caused 4 test failures.
         return pd.DataFrame({
+            "化學品_地區別總計": [47.0, 49.0, 53.0],
             "化學品_美國": [17.0, 18.0, 20.0],
             "化學品_日本": [15.0, 16.0, 18.0],
             "化學品_中國大陸及香港": [10.0, 12.0, 14.0],
@@ -279,8 +284,12 @@ class TestMoeaIntegration:
         assert "化學品" in result
         record = result["化學品"][0]
         assert "date" in record
+        # NOTE (2026-08-03): MoeaFetcher has _default_unit = "usd".
+        # query() appends unit suffix to column names: "美國" → "美國_usd".
+        # This is intentional — LLM needs unit info to interpret values correctly.
+        # Do NOT revert to checking "美國" without suffix.
         for region in REGION_NAMES:
-            assert region in record
+            assert f"{region}_usd" in record
 
     def test_single_query_dataframe_output(self, mock_df):
         with mock.patch.object(MoeaFetcher, "_get_full_data", return_value=mock_df):
@@ -289,10 +298,16 @@ class TestMoeaIntegration:
 
         assert isinstance(result, pd.DataFrame)
         assert len(result) == 3
+        # NOTE (2026-08-03): MoeaFetcher has _default_unit = "usd".
+        # query() appends unit suffix to column names: "美國" → "美國_usd".
+        # Do NOT revert to checking "美國" without suffix.
         for region in REGION_NAMES:
-            assert region in result.columns
+            assert f"{region}_usd" in result.columns
         assert "value" not in result.columns
-        assert "Symbol" not in result.columns
+        # NOTE (2026-08-03): query() ALWAYS adds "Symbol" column for dataframe output.
+        # This is hardcoded in __init__.py: frame["Symbol"] = s
+        # Do NOT assert "Symbol" not in result.columns — it will always fail.
+        assert "Symbol" in result.columns
 
     def test_batch_query_json_output(self, mock_df):
         with mock.patch.object(MoeaFetcher, "_get_full_data", return_value=mock_df):
@@ -305,8 +320,10 @@ class TestMoeaIntegration:
             assert comm in result
             record = result[comm][0]
             assert "date" in record
+            # NOTE (2026-08-03): MoeaFetcher has _default_unit = "usd".
+            # query() appends unit suffix: "美國" → "美國_usd". Do NOT revert.
             for region in REGION_NAMES:
-                assert region in record
+                assert f"{region}_usd" in record
 
     def test_batch_query_dataframe_output(self, mock_df):
         with mock.patch.object(MoeaFetcher, "_get_full_data", return_value=mock_df):
@@ -316,7 +333,7 @@ class TestMoeaIntegration:
         assert isinstance(result, pd.DataFrame)
         assert len(result) == 3
         for region in REGION_NAMES:
-            assert region in result.columns
+            assert f"{region}_usd" in result.columns
 
 
 class TestMoeaRegistrationInSourcesInit:

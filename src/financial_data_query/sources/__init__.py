@@ -93,5 +93,11 @@ try:
 except ImportError:
     pass
 
+try:
+    from financial_data_query.sources.jp_inter_transactions import JpInterTransactionsFetcher
+    Registry.register(JpInterTransactionsFetcher)
+except ImportError:
+    pass
+
 Registry.register(YahooFetcher)
 Registry.register(FredFetcher)

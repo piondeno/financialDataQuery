@@ -9,3 +9,6 @@ build/
 *.egg-info/
 .macroMicro_links.json
 log/
+.playwright-cli/
+.downloads/
+=41.0

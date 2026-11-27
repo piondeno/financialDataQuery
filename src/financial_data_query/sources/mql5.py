@@ -14,6 +14,7 @@ _SYMBOL_MAP = {
     "china_manufacturing_pmi": ("china", "manufacturing-pmi"),
     "china_caixin_manufacturing_pmi": ("china", "caixin-manufacturing-pmi"),
     "japan_markit_composite_pmi": ("japan", "markit-composite-pmi"),
+    "japan_nikkei_manufacturing_pmi": ("japan", "nikkei-manufacturing-pmi"),
     "brazil_markit_composite_pmi": ("brazil", "markit-composite-pmi"),
     "aus_cba_composite_pmi": ("australia", "commonwealth-bank-composite-pmi"),
     "us_ism_manufacturing_pmi": ("united-states", "ism-manufacturing-pmi"),
@@ -32,6 +33,7 @@ class Mql5Fetcher(DataSourceFetcher):
     """
 
     source_name = "mql5"
+    _default_unit = "index_pts"
 
     def fetch(
         self,

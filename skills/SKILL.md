@@ -1,6 +1,6 @@
 ---
 name: financial-data-query
-description: 統一金融資料查詢 API，支援 Yahoo Finance、FRED、Stooq、AkShare、MOEA、FINRA、ICI、台灣 NCD（tw_eco/tw_pmi）、MacroMicro、Zillow、OptionCharts、MQL5、Eulerpool、Investing.com CDS/PMI 等多個資料來源
+description: 統一金融資料查詢 API，支援 Yahoo Finance、FRED、Stooq、AkShare、MOEA、FINRA、ICI、台灣 NCD（tw_eco/tw_pmi）、MacroMicro、Zillow、OptionCharts、MQL5、Eulerpool、Investing.com CDS/PMI、日本 MOF 國際證券交易（jpInterTransactions）等多個資料來源
 ---
 
 # Financial Data Query — 使用方式
@@ -12,7 +12,7 @@ description: 統一金融資料查詢 API，支援 Yahoo Finance、FRED、Stooq�
 ```python
 from financial_data_query import query
 
-result = query(source, symbol, start=None, end=None, sub_field=None, frequency=None, output="json", use_cache=True)
+result = query(source, symbol, start=None, end=None, sub_field=None, frequency=None, output="json")
 ```
 
 | 參數 | 類型 | 說明 |
@@ -24,7 +24,6 @@ result = query(source, symbol, start=None, end=None, sub_field=None, frequency=N
 | `sub_field` | `str` | 指定回傳欄位 |
 | `frequency` | `str` | 資料頻率 |
 | `output` | `str` | `"json"`（預設）或 `"dataframe"` |
-| `use_cache` | `bool` | 啟用記憶體 + 磁碟快取，預設 `True` |
 
 ## 回傳格式
 
@@ -34,11 +33,9 @@ result = query(source, symbol, start=None, end=None, sub_field=None, frequency=N
 ## 工具函數
 
 ```python
-from financial_data_query import list_sources, clear_cache, clear_disk_cache, register_source
+from financial_data_query import list_sources, register_source
 
 list_sources()   # 列出所有已註冊的資料來源
-clear_cache()    # 清除記憶體快取
-clear_disk_cache()  # 清除舊的磁碟快取（保留今天）
 ```
 
 ## 錯誤處理
@@ -65,10 +62,9 @@ except DataSourceError as e:
 
 ## 快取機制
 
-所有資料來源皆啟用磁碟快取。資料首次下載時儲存完整歷史，後續查詢從快取截取日期範圍。
+本專案**無快取機制**。每次查詢都直接從資料源即時抓取完整資料，再依日期範圍截取回傳。
 
-- 記憶體快取：同行程內的 LRU 快取（`clear_cache()` 清除）
-- 磁碟快取：SQLite 檔，按日輪替，檔名 `YYYY-MM-DD.db`（`clear_disk_cache()` 清除舊檔）
+> 注意：部分資料源（如 MOEA、NCD、usTreasuryApi）在單一程序內有實作層級的記憶體快取，僅為避免重複下載，跨程序不共享，重啟程序即失效。
 
 ## 使用模式
 

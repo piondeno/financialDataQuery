@@ -1,15 +1,15 @@
 import time
-import urllib.request
 import pandas as pd
+from curl_cffi import requests as curl_requests
 from financial_data_query.base import DataSourceFetcher, validate_symbol, _cleanup_file
 from financial_data_query.constants import ICI_DATE_FORMAT
 from financial_data_query.errors import FetchError
 
 
 _URL_MAP = {
-    "mf": "https://www.ici.org/flows_data_2025.xls",
+    "mf": "https://www.ici.org/flows_data_2026.xls",
     "etf": "https://www.ici.org/etf_flows_data_2026.xls",
-    "combined": "https://www.ici.org/combined_flows_data_2025.xls",
+    "combined": "https://www.ici.org/combined_flows_data_2026.xls",
     "mmf_gov": "https://www.ici.org/statistical-report/mmf_data_hist_2026.xls",
     "mmf_prime": "https://www.ici.org/statistical-report/mmf_data_hist_2026.xls",
     "mmf_taxexempt": "https://www.ici.org/statistical-report/mmf_data_hist_2026.xls",
@@ -164,6 +164,7 @@ class IciFetcher(DataSourceFetcher):
     """
 
     source_name = "ici"
+    _default_unit = "usd_billion"
     # Two-level cache: {cache_key: {prefix: DataFrame}}
     # cache_key groups symbols that share the same Excel file
     _excel_cache: dict[str, dict[str, pd.DataFrame]] = {}
@@ -259,7 +260,10 @@ class IciFetcher(DataSourceFetcher):
         timestamp = int(time.time())
         tmp_path = f"/tmp/ici-{prefix}-{timestamp}.xls"
         try:
-            urllib.request.urlretrieve(url, tmp_path)
+            resp = curl_requests.get(url, impersonate="chrome", timeout=60)
+            resp.raise_for_status()
+            with open(tmp_path, "wb") as f:
+                f.write(resp.content)
         except Exception as e:
             raise FetchError(f"Failed to download ICI {prefix} Excel file: {e}") from e
         return tmp_path

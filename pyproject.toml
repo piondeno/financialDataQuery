@@ -35,9 +35,11 @@ finra_margin = [
 ]
 ici = [
     "xlrd>=2.0.1",
+    "curl_cffi>=0.7",
 ]
 eulerpool = [
     "cryptography>=41.0",
+    "curl_cffi>=0.7",
 ]
 investing = [
     "cloudscraper>=1.2.71",

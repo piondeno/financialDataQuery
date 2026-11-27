@@ -23,6 +23,7 @@ US Treasury Fiscal Data API 公債拍賣數據。免 API key，免瀏覽器。
 | `bond_30y` | 30 年 | T-Bond |
 | `allBond` | 所有期限 | 回傳日期範圍內的所有拍賣資料 |
 | `debtMaturity` | 到期債務分析 | 配合 `start`（預設今天）和 `end`（必填）指定到期日期範圍 |
+| `upcomingAuctions` | 未來拍賣 | 查詢未來即將發行與拍賣的美國公債，`start`（預設今天）/`end` 依拍賣日篩選 |
 
 ## 到期分析回傳欄位
 
@@ -35,6 +36,21 @@ US Treasury Fiscal Data API 公債拍賣數據。免 API key，免瀏覽器。
 | `FRNs` | FRNs（浮動利率債券）到期金額 |
 
 金額單位：美元。回傳為單行 DataFrame。
+
+## 未來拍賣回傳欄位（`upcomingAuctions`）
+
+以 `auction_date`（拍賣日）為 index，`start`/`end` 依拍賣日篩選。
+
+| 欄位 | 說明 |
+|------|------|
+| `record_date` | 排程記錄日 |
+| `security_type` | 券別（Bill / Note / Bond / TIPS Note / CMB） |
+| `security_term` | 期限（例：2-Year, 4-Week） |
+| `reopening` | 是否 reopening（Yes / No） |
+| `cusip` | CUSIP 代號 |
+| `offering_amt` | 發行金額（單位：百萬美元；未定時為空值） |
+| `announcemt_date` | 公告日（API 原始拼字） |
+| `issue_date` | 發行日 |
 
 ## 回傳欄位
 
@@ -112,6 +128,7 @@ US Treasury Fiscal Data API 公債拍賣數據。免 API key，免瀏覽器。
 | `start` / `end` | 日期 `YYYY-MM-DD`（按拍賣日篩選） |
 | `sub_field` | 指定上述任一欄位名稱 |
 | `end` | 僅 `debtMaturity` 使用，到期截止日期（必填） |
+| `start` | 僅 `upcomingAuctions` 使用，預設今天（只回傳拍賣日 >= 今天的資料） |
 
 ## 使用範例
 
@@ -130,6 +147,12 @@ result = query("usTreasuryApi", "allBond", start="2024-01-01", end="2024-12-31")
 # 查詢 24 個月內到期的債務
 result = query("usTreasuryApi", "debtMaturity", end="2026-12-31")
 
+# 查詢未來即將拍賣的美國公債（預設今天之後）
+result = query("usTreasuryApi", "upcomingAuctions")
+
+# 查詢指定日期範圍內的未來拍賣
+result = query("usTreasuryApi", "upcomingAuctions", start="2026-08-20", end="2026-12-31")
+
 # 批量查詢多個期限
 result = query("usTreasuryApi", ["note_2y", "note_10y", "bond_30y"])
 
@@ -139,7 +162,9 @@ result = query("usTreasuryApi", "note_10y", sub_field="avg_med_yield")
 
 ## 注意事項
 
-- 首次查詢會下載全部歷史資料並儲存至磁碟快取
-- 後續查詢從磁碟快取讀取，速度很快
+- 每次查詢會即時抓取全部歷史資料（同一程序內有記憶體快取避免重複下載）
 - `allBond` 回傳所有期限的拍賣記錄
 - 金額欄位單位為美元
+- `upcomingAuctions` 資料量小（約 100 筆內），記憶體快取 TTL 為 1 小時
+- `upcomingAuctions` 未指定 `start` 時預設只回傳拍賣日 >= 今天的資料（API 端點會保留少量已過期的排程記錄）
+- `upcomingAuctions` 的 `offering_amt` 單位為百萬美元，且未定價時為空值

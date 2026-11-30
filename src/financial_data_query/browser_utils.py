@@ -15,7 +15,7 @@ _UC_INSTALL_HINTS = {
     "tw_eco": "pip install financial-data-query[tw_ndc]",
     "tw_pmi": "pip install financial-data-query[tw_ndc]",
     "macroMicro": "pip install financial-data-query[macroMicro]",
-    "moea": "pip install webdriver-manager selenium",
+    "moea": "pip install financial-data-query[moea]",
 }
 
 

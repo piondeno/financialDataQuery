@@ -6,7 +6,7 @@ import time
 from datetime import date
 import pandas as pd
 from financial_data_query.base import DataSourceFetcher, _filter_by_date
-from financial_data_query.constants import MONTH_FORMAT
+from financial_data_query.constants import MONTH_FORMAT, XLS_CACHE_DIR
 from financial_data_query.errors import FetchError
 from financial_data_query.browser_utils import _create_uc_driver, _make_chrome_options, _check_uc_installed
 
@@ -22,11 +22,6 @@ except ImportError:
     WebDriverWait = None
     EC = None
     Keys = None
-
-# Daily .xls cache directory. /tmp is auto-cleared on reboot; the mtime
-# freshness check below additionally guarantees daily freshness on machines
-# that never reboot.
-XLS_CACHE_DIR = "/tmp/financial_data_query"
 
 # Max seconds to wait for Chrome to finish writing the downloaded .xls
 _DOWNLOAD_TIMEOUT_SECONDS = 30

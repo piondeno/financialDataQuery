@@ -1,15 +1,14 @@
 from abc import ABC
+import os
 import re
+import shutil
+import tempfile
 import time
+from datetime import date
 import pandas as pd
 from financial_data_query.base import DataSourceFetcher, _filter_by_date
 from financial_data_query.errors import FetchError
-from financial_data_query.constants import ROC_EPOCH_AD, MOEA_EARLIEST_DATE
-
-try:
-    from bs4 import BeautifulSoup
-except ImportError:
-    BeautifulSoup = None
+from financial_data_query.constants import ROC_EPOCH_AD, MOEA_EARLIEST_DATE, XLS_CACHE_DIR
 
 try:
     from selenium import webdriver
@@ -28,11 +27,28 @@ except ImportError:
 # Region names in the MOEA website tables ( Traditional Chinese)
 REGION_NAMES = ["地區別總計", "美國", "日本", "中國大陸及香港", "東協", "歐洲", "其他地區"]
 
+# Max seconds to wait for Chrome to finish writing the downloaded .xls
+_DOWNLOAD_TIMEOUT_SECONDS = 40
+
 
 class MoeaFetcher(DataSourceFetcher, ABC):
     """Fetch export order data from MOEA (經濟部) website.
 
     Data source: https://service.moea.gov.tw/EE520/investigate/InvestigateBA.aspx
+
+    Data acquisition (since 2026-11-30, replaced HTML panel scraping):
+    1. If a .xls downloaded TODAY exists at {XLS_CACHE_DIR}/moea.xls, parse
+       it locally — no browser needed.
+    2. Otherwise: delete the stale .xls, open the page, run the query
+       interaction (date/checkboxes/查詢), then click 下載報表
+       (#ContentPlaceHolder1_btnDownloadReport) and wait for Chrome to write
+       the file (InquireAdvance.xls, real OLE2; parse with python-calamine).
+    3. FAIL FAST: download/parse failure raises FetchError, no HTML fallback.
+
+    NOTE ON VALUES: the website TABLE displays rounded integers, but the
+    .xls export contains the original decimal values. Since 2026-11-30 this
+    source returns the original (more precise) values (user decision A).
+    Cells the website shows as "-" are 0 in the export and are returned as 0.
 
     Symbol format: "商品代號_地區"
     Examples: "化學品_美國", "電子產品_日本", "機械_中國大陸及香港"
@@ -65,160 +81,178 @@ class MoeaFetcher(DataSourceFetcher, ABC):
         "貨品類別總計",
     ]
 
-    def _parse_table_html(self, html: str) -> pd.DataFrame:
-        """Parse the MOEA cross-table format from HTML.
+    # ------------------------------------------------------------------
+    # Daily .xls cache
+    # ------------------------------------------------------------------
 
-        Table structure (after query):
-        - Row 0: Overall header ("地區別總計" colspan=91) — no individual regions
-        - Row 1: Region headers (美國 colspan=13, 日本 colspan=13, etc.)
-        - Row 2: Subtotal names ("貨品類別總計" colspan=13 for each region)
-        - Row 3: Individual commodity names (1 per cell, 12 per region)
-        - Rows 4+: Data rows with year in col[0], month in col[1], then values
+    def _xls_path(self) -> str:
+        return os.path.join(XLS_CACHE_DIR, f"{self.source_name}.xls")
 
-        Column layout (dynamic, depends on checkbox selection):
-          Col[0]: Year label (e.g., "73年") — only on first month of year
-          Col[1]: Month label (e.g., "9月", "10月") — always present
-          Cols[2+]: Commodity data for each region
+    @staticmethod
+    def _is_today(path: str) -> bool:
+        """True if the file exists and was last modified today."""
+        try:
+            return date.fromtimestamp(os.path.getmtime(path)) == date.today()
+        except OSError:
+            return False
 
-        Column headers are parsed dynamically from row 1 (regions) and row 3 (commodities),
-        adapting to the number of columns based on checkbox selections.
+    # ------------------------------------------------------------------
+    # Browser download
+    # ------------------------------------------------------------------
 
-        Returns DataFrame with DatetimeIndex (month periods) and symbol columns.
+    def _download_xls(self, dest_path: str) -> None:
+        """Open the page, run the query interaction, click 下載報表,
+        wait for Chrome to write the file, move it to dest_path."""
+        os.makedirs(XLS_CACHE_DIR, exist_ok=True)
+        tmp_dir = tempfile.mkdtemp(prefix=f"{self.source_name}_", dir=XLS_CACHE_DIR)
+        driver = self._create_driver()
+        try:
+            driver.execute_cdp_cmd(
+                "Page.setDownloadBehavior",
+                {"behavior": "allow", "downloadPath": tmp_dir},
+            )
+            driver.get(self.base_url)
+            time.sleep(2)
+            WebDriverWait(driver, 15).until(
+                lambda d: d.execute_script("return document.readyState") == "complete"
+            )
+            # _interact_page ends by confirming the results panel is present,
+            # which is also the precondition for the 下載報表 button.
+            self._interact_page(driver)
+            btn = WebDriverWait(driver, 10).until(
+                EC.element_to_be_clickable(
+                    (By.ID, "ContentPlaceHolder1_btnDownloadReport")
+                )
+            )
+            btn.click()
+            downloaded = self._wait_download(tmp_dir)
+            shutil.move(downloaded, dest_path)
+        except FetchError:
+            raise
+        except Exception as e:
+            raise FetchError(f"MOEA download failed: {e}") from e
+        finally:
+            driver.quit()
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    @staticmethod
+    def _wait_download(tmp_dir: str) -> str:
+        """Wait for Chrome to finish a download in tmp_dir; return its path."""
+        deadline = time.time() + _DOWNLOAD_TIMEOUT_SECONDS
+        while time.time() < deadline:
+            time.sleep(1)
+            files = [f for f in os.listdir(tmp_dir) if not f.endswith(".crdownload")]
+            if files:
+                time.sleep(1)  # let Chrome finish flushing the file
+                return os.path.join(tmp_dir, files[0])
+        raise FetchError("下載報表失敗：等待瀏覽器下載逾時")
+
+    # ------------------------------------------------------------------
+    # Parsing (.xls cross-table grid)
+    # ------------------------------------------------------------------
+
+    def _parse_xls_grid(self, path: str) -> pd.DataFrame:
+        """Parse the 下載報表 .xls cross-table into (month-end index, 商品_地區 cols).
+
+        Grid layout (verified 2026-11-30, 512x94):
+        - Row with col0 == "項目別": first region ("地區別總計") name is on
+          THIS row; the other region names are on the NEXT row.
+        - Subtotal row: "貨品類別總計" at each region's start column.
+        - Item row: 12 commodity names between region start columns.
+        - Data rows: col0 = ROC year ("73年", only on first month of year),
+          col1 = month ("9月"), value cells are STRINGS ("2,506.95").
+        - Trailing junk rows ("\\t\\t") fail the month regex and are skipped.
+
+        NOTE: values here are the ORIGINAL decimals (the website table only
+        displays rounded integers). Cells shown as "-" on the website are 0
+        in the export.
         """
-        if not BeautifulSoup:
-            raise FetchError("BeautifulSoup 未安裝。請執行: uv pip install beautifulsoup4")
+        try:
+            g = pd.read_excel(path, header=None, engine="calamine")
+        except ImportError as e:
+            raise FetchError(
+                "python-calamine 未安裝。\n請執行: pip install financial-data-query[moea]"
+            ) from e
+        except Exception as e:
+            raise FetchError(f"無法解析 {path}: {e}") from e
 
-        soup = BeautifulSoup(html, "html.parser")
+        def cell(r: int, c: int) -> str:
+            v = g.iat[r, c]
+            return "" if pd.isna(v) else str(v).strip()
 
-        # Find the main result table
-        result_table = soup.find("table", id="ContentPlaceHolder1_tabResult")
-        if not result_table:
-            raise FetchError("無法解析表格: HTML 中找不到資料表")
+        hdr = None
+        for r in range(min(10, len(g))):
+            if cell(r, 0) == "項目別":
+                hdr = r
+                break
+        if hdr is None:
+            raise FetchError("無法解析表格: 找不到 項目別 表頭列")
+        region_row, subtotal_row, item_row, data_start = hdr + 1, hdr + 2, hdr + 3, hdr + 4
 
-        rows = result_table.find_all("tr")
-        if len(rows) < 5:
-            raise FetchError("表格資料不足")
+        # Region start columns: scan BOTH header rows per column
+        # (地區別總計's name sits on the 項目別 row, others on the next row).
+        starts = []
+        for c in range(2, g.shape[1]):
+            t = cell(region_row, c) or cell(hdr, c)
+            if t and (t in REGION_NAMES):
+                starts.append((c, t))
+        if not starts:
+            raise FetchError("無法解析表格: 找不到地區欄位")
 
-        # Build column header mapping dynamically from row 1 (regions) and row 3 (commodities)
-        # Row 1 contains region headers with colspans
-        # Row 2 contains subtotal names (貨品類別總計 with colspan)
-        # Row 3 contains individual commodity/subtotal names under each region
-        row1 = rows[1]
-        row2 = rows[2]
-        row3 = rows[3]
+        col_symbols: dict[int, str] = {}
+        for i, (start, region) in enumerate(starts):
+            end = starts[i + 1][0] if i + 1 < len(starts) else g.shape[1]
+            if cell(subtotal_row, start) == "貨品類別總計":
+                col_symbols[start] = f"貨品類別總計_{region}"
+            for c in range(start + 1, end):
+                t = cell(item_row, c)
+                if t:
+                    col_symbols[c] = f"{t}_{region}"
+        if not col_symbols:
+            raise FetchError("無法解析表格: 找不到商品欄位")
 
-        # Parse region -> cell offset mapping from row 1
-        # Cells [0] and [1] are year/month columns — skip them
-        # Cell [2] is "地區別總計" (empty, span=13)
-        # Cells [3+] are named regions (美國, 日本, etc.)
-        region_cells = row1.find_all(["td", "th"])
-        region_col_map = []  # list of (data_col_offset, cell_span, region_name) in order
-        data_col_offset = 0  # offset relative to data columns (after year/month)
-        first_named_region = False
-        for i, cell in enumerate(region_cells):
-            if i < 2:
-                continue  # Skip year/month header cells
-            text = cell.get_text().strip()
-            span = int(cell.get("colspan", 1))
-            if text in REGION_NAMES and text != "地區別總計":
-                first_named_region = True
-                region_col_map.append((data_col_offset, span, text))
-            elif not text and not first_named_region:
-                # Empty cell before first named region = "地區別總計"
-                region_col_map.append((data_col_offset, span, "地區別總計"))
-                # Note: cells AFTER the first named region that are empty are trailing cells — skip
-            data_col_offset += span
-
-        # Build col_index -> "commodity_region" mapping
-        # Row 3 cell at index global_col_idx directly corresponds to data column global_col_idx.
-        # Row 2 has 貨品類別總計 with colspan for each region — use for subtotal names.
-        # Row 3 has individual commodity names (with empty cells for subtotal positions).
-        comm_cells_r3 = row3.find_all(["td", "th"])
-
-        col_symbols = {}  # col_index -> "commodity_region"
-        for data_col_offset, cell_span, region_name in region_col_map:
-            for local_idx in range(cell_span):
-                global_col_idx = 2 + data_col_offset + local_idx
-                if global_col_idx >= len(comm_cells_r3):
-                    break
-                comm_text = comm_cells_r3[global_col_idx].get_text().strip()
-                if comm_text:
-                    col_symbols[global_col_idx] = f"{comm_text}_{region_name}"
-                elif local_idx == 0:
-                    # First cell of each region is the subtotal
-                    col_symbols[global_col_idx] = f"貨品類別總計_{region_name}"
-
-        # Parse data rows (skip first 4 header rows: row 0-3)
         current_year_roc = None
         data_records = []
-
-        for row in rows[4:]:
-            cells = row.find_all(["td", "th"])
-            if len(cells) < 3:
+        for r in range(data_start, len(g)):
+            c0, c1 = cell(r, 0), cell(r, 1)
+            year_match = re.match(r"(\d+)\s*年", c0)
+            if year_match:
+                current_year_roc = int(year_match.group(1))
+            month_match = re.match(r"(\d+)\s*月", c1)
+            if not month_match or current_year_roc is None:
                 continue
-
-            # Get year and month
-            cell_0_text = cells[0].get_text().strip()
-            cell_1_text = cells[1].get_text().strip()
-
-            # Parse year (only present on first row of each year, e.g., "73年")
-            if cell_0_text:
-                year_match = re.match(r'(\d+)[\u5e74]', cell_0_text)
-                if year_match:
-                    current_year_roc = int(year_match.group(1))
-
-            # Parse month (always present, e.g., "9月" or "10月")
-            month_match = re.match(r'(\d+)[\u6708]', cell_1_text)
-            if not month_match:
-                continue  # Skip rows without valid month
-
-            current_month = int(month_match.group(1))
-
-            if current_year_roc is None:
-                continue  # Need year to create date
-
-            # Convert ROC year to AD year
-            year_ad = current_year_roc + ROC_EPOCH_AD
-
             try:
-                date_val = pd.Timestamp(f"{year_ad}-{current_month:02d}-01") + pd.offsets.MonthEnd(0)
+                date_val = pd.Timestamp(
+                    f"{current_year_roc + ROC_EPOCH_AD}-{int(month_match.group(1)):02d}-01"
+                ) + pd.offsets.MonthEnd(0)
             except Exception:
                 continue
 
-            # Parse numeric values for each commodity-region combination
             record = {"__date__": date_val}
             has_data = False
-
-            for col_idx, symbol in col_symbols.items():
-                if col_idx >= len(cells):
-                    break
-                cell_text = cells[col_idx].get_text().strip()
-                # Remove commas from numbers (e.g., "1,040" -> "1040")
-                cell_cleaned = cell_text.replace(",", "").replace("，", "")
-
-                if cell_cleaned and cell_cleaned != "-":
+            for c, symbol in col_symbols.items():
+                if c >= g.shape[1]:
+                    continue
+                raw = cell(r, c).replace(",", "").replace("，", "")
+                if raw and raw != "-":
                     try:
-                        record[symbol] = float(cell_cleaned)
+                        record[symbol] = float(raw)
                         has_data = True
                     except ValueError:
                         record[symbol] = None
                 else:
                     record[symbol] = None
-
             if has_data:
                 data_records.append(record)
 
         if not data_records:
             raise FetchError("表格中找不到有效資料")
 
-        # Build DataFrame
         result_df = pd.DataFrame(data_records)
         result_df.set_index("__date__", inplace=True)
-        result_df.index.name = None  # Remove index name for consistency
+        result_df.index.name = None  # keep historical DataFrame contract
 
-        # Sort by date (ascending, oldest to newest like MOEA website)
         result_df.sort_index(inplace=True)
-
         if result_df.empty:
             raise FetchError("表格無有效資料")
 
@@ -334,25 +368,13 @@ class MoeaFetcher(DataSourceFetcher, ABC):
             raise FetchError(f"無法獲取 panVaule 資料面板: {e}")
 
     def _get_full_data(self) -> pd.DataFrame:
-        """Fetch all export order data from MOEA website."""
-        driver = self._create_driver()
-        try:
-            driver.get(self.base_url)
-            time.sleep(2)
-
-            # Wait for page to fully load
-            WebDriverWait(driver, 15).until(
-                lambda d: d.execute_script("return document.readyState") == "complete"
-            )
-
-            html = self._interact_page(driver)
-            return self._parse_table_html(html)
-        except FetchError:
-            raise
-        except Exception as e:
-            raise FetchError(f"MOEA fetch failed: {e}") from e
-        finally:
-            driver.quit()
+        """Fetch all export order data: daily-cached .xls download, then parse."""
+        path = self._xls_path()
+        if not self._is_today(path):
+            if os.path.exists(path):
+                os.remove(path)
+            self._download_xls(path)
+        return self._parse_xls_grid(path)
 
     def _parse_commodity(self, symbol: str) -> str:
         """Parse commodity code from symbol.

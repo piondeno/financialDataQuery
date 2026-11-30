@@ -39,49 +39,146 @@ class TestMoeaSymbolParsing:
             fetcher._parse_commodity("不存在的商品")
 
 
-class TestMoeaParseTableHtml:
-    """Test _parse_table_html using real MOEA HTML from /tmp/moea_panel.html."""
+def _write_grid_xlsx(path):
+    """Write a minimal .xlsx replicating the MOEA 下載報表 grid layout."""
+    commodities = ["化學品", "塑膠、橡膠及其製品", "紡織品", "基本金屬及其製品",
+                   "電子產品", "機械", "電機產品", "資訊與通信產品",
+                   "運輸工具及其設備", "光學器材", "礦產品", "其他"]
+    grid = []
+    grid.append(["外銷訂單金額_美元 (百萬美元)"] + [""] * 27)
+    grid.append(["項目別", " ", "地區別總計"] + [""] * 12 + [""] * 13)
+    grid.append([" ", " ", " "] + [""] * 12 + ["美國"] + [""] * 12)
+    grid.append([" ", " ", "貨品類別總計"] + [""] * 12 + ["貨品類別總計"] + [""] * 12)
+    grid.append([" ", " "] + [""] + commodities + ["貨品類別總計"] + commodities[:12])
+    # NOTE: 地區別總計 block: subtotal at col2, items at cols 3..14
+    #       美國 block: subtotal at col15, items at cols 16..27
+    row1 = ["73年", "9月", "2506.95"] + ["35.13", "117.91"] + [""] * 10 + ["1227.79", "17.22", "57.8"] + [""] * 10
+    row2 = [" ", "10月", "2568"] + ["35.97", "120.74"] + [""] * 10 + ["1271", "17.81", "59.78"] + [""] * 10
+    row3 = ["74年", "1月", "2598.52"] + ["-", "132.55"] + [""] * 10 + ["1200", "0", "100"] + [""] * 10
+    grid += [row1, row2, row3]
+    grid.append(["\t\t"] * 28)  # trailing junk row
+    pd.DataFrame(grid).to_excel(path, index=False, header=False)
+
+
+class TestMoeaParseXlsGrid:
+    """Test _parse_xls_grid against a synthetic grid fixture."""
 
     @pytest.fixture
     def fetcher(self):
         return MoeaFetcher()
 
     @pytest.fixture
-    def real_html(self):
-        try:
-            with open("/tmp/moea_panel.html", "r") as f:
-                return f.read()
-        except FileNotFoundError:
-            pytest.skip("Real MOEA HTML not available at /tmp/moea_panel.html")
+    def grid_path(self, tmp_path):
+        p = tmp_path / "InquireAdvance.xlsx"
+        _write_grid_xlsx(str(p))
+        return str(p)
 
-    def test_parse_table_real_data(self, fetcher, real_html):
-        df = fetcher._parse_table_html(real_html)
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) == 500
-        assert len(df.columns) == 72
-        assert isinstance(df.index, pd.DatetimeIndex)
+    def test_parse_grid_columns(self, fetcher, grid_path):
+        df = fetcher._parse_xls_grid(grid_path)
+        assert "貨品類別總計_地區別總計" in df.columns
+        assert "化學品_地區別總計" in df.columns
+        assert "電子產品_美國" in df.columns
+        assert "貨品類別總計_美國" in df.columns
 
-    def test_parse_table_date_range(self, fetcher, real_html):
-        df = fetcher._parse_table_html(real_html)
-        assert df.index.min().year == 1984
-        assert df.index.max().year == 2026
-        assert df.index.min().month == 9
-
-    def test_parse_table_has_all_symbols(self, fetcher, real_html):
-        df = fetcher._parse_table_html(real_html)
-        for comm in ["化學品", "電子產品", "機械"]:
-            for region in REGION_NAMES:
-                symbol = f"{comm}_{region}"
-                assert symbol in df.columns
-
-    def test_parse_table_numeric_values(self, fetcher, real_html):
-        df = fetcher._parse_table_html(real_html)
-        for col in df.columns:
-            assert pd.api.types.is_float_dtype(df[col])
-
-    def test_parse_table_sorted_by_date(self, fetcher, real_html):
-        df = fetcher._parse_table_html(real_html)
+    def test_parse_grid_dates(self, fetcher, grid_path):
+        df = fetcher._parse_xls_grid(grid_path)
+        assert len(df) == 3
+        assert df.index[0] == pd.Timestamp("1984-09-30")
+        assert df.index[1] == pd.Timestamp("1984-10-31")
+        assert df.index[2] == pd.Timestamp("1985-01-31")
         assert df.index.is_monotonic_increasing
+
+    def test_parse_grid_original_precision(self, fetcher, grid_path):
+        # .xls values keep full decimals; "-" becomes None; "0" stays 0.0
+        df = fetcher._parse_xls_grid(grid_path)
+        assert df["貨品類別總計_地區別總計"].iloc[0] == 2506.95
+        assert df["化學品_地區別總計"].iloc[0] == 35.13
+        assert pd.isna(df["化學品_地區別總計"].iloc[2])
+        assert df["化學品_美國"].iloc[2] == 0.0
+
+    def test_parse_grid_index_name_none(self, fetcher, grid_path):
+        # historical DataFrame contract: index stays unnamed
+        df = fetcher._parse_xls_grid(grid_path)
+        assert df.index.name is None
+
+    def test_parse_grid_no_header_raises(self, fetcher, tmp_path):
+        p = tmp_path / "bad.xlsx"
+        pd.DataFrame([["x", "y"], ["1", "2"]]).to_excel(p, index=False, header=False)
+        with pytest.raises(FetchError, match="項目別"):
+            fetcher._parse_xls_grid(str(p))
+
+
+class TestMoeaFreshness:
+    def test_is_today_true_for_fresh_file(self, tmp_path):
+        p = tmp_path / "moea.xls"
+        p.write_bytes(b"x")
+        assert MoeaFetcher._is_today(str(p)) is True
+
+    def test_is_today_false_for_stale_file(self, tmp_path):
+        import os, time as _t
+        p = tmp_path / "moea.xls"
+        p.write_bytes(b"x")
+        old = _t.time() - 86400 * 2
+        os.utime(p, (old, old))
+        assert MoeaFetcher._is_today(str(p)) is False
+
+    def test_is_today_false_for_missing_file(self, tmp_path):
+        assert MoeaFetcher._is_today(str(tmp_path / "nope.xls")) is False
+
+
+class TestMoeaGetFullDataFlow:
+    @pytest.fixture(autouse=True)
+    def _setup(self, tmp_path, monkeypatch):
+        import financial_data_query.sources.moeab as moeab_module
+        monkeypatch.setattr(moeab_module, "XLS_CACHE_DIR", str(tmp_path))
+        self.cache_dir = str(tmp_path)
+        MoeaFetcher._full_data_cache.clear()
+        yield
+        MoeaFetcher._full_data_cache.clear()
+
+    def _parsed(self):
+        return pd.DataFrame({"x": [1.0]}, index=pd.to_datetime(["1984-09-30"]))
+
+    def test_downloads_when_no_local_file(self):
+        fetcher = MoeaFetcher()
+
+        def fake_download(dest):
+            with open(dest, "wb") as f:
+                f.write(b"xls")
+
+        with mock.patch.object(fetcher, "_download_xls", side_effect=fake_download) as dl:
+            with mock.patch.object(fetcher, "_parse_xls_grid", return_value=self._parsed()):
+                fetcher._get_full_data()
+        dl.assert_called_once()
+
+    def test_deletes_stale_file_before_download(self):
+        import os, time as _t
+        fetcher = MoeaFetcher()
+        path = fetcher._xls_path()
+        with open(path, "wb") as f:
+            f.write(b"stale")
+        old = _t.time() - 86400 * 2
+        os.utime(path, (old, old))
+        seen = {}
+
+        def fake_download(dest):
+            seen["exists"] = os.path.exists(dest)
+            with open(dest, "wb") as f:
+                f.write(b"fresh")
+
+        with mock.patch.object(fetcher, "_download_xls", side_effect=fake_download):
+            with mock.patch.object(fetcher, "_parse_xls_grid", return_value=self._parsed()):
+                fetcher._get_full_data()
+        assert seen["exists"] is False
+
+    def test_skips_download_when_fresh(self):
+        fetcher = MoeaFetcher()
+        with open(fetcher._xls_path(), "wb") as f:
+            f.write(b"fresh")
+        with mock.patch.object(fetcher, "_download_xls") as dl:
+            with mock.patch.object(fetcher, "_parse_xls_grid", return_value=self._parsed()):
+                fetcher._get_full_data()
+        dl.assert_not_called()
 
 
 class TestMoeaFetchFlow:
@@ -105,8 +202,10 @@ class TestMoeaFetchFlow:
         }, index=dates)
 
     @pytest.fixture(autouse=True)
-    def _clear_cache(self):
-        """Clear class-level cache before each test."""
+    def _clear_cache(self, tmp_path, monkeypatch):
+        """Clear class-level cache; isolate the daily .xls cache dir."""
+        import financial_data_query.sources.moeab as moeab_module
+        monkeypatch.setattr(moeab_module, "XLS_CACHE_DIR", str(tmp_path))
         MoeaFetcher._full_data_cache.clear()
         yield
         MoeaFetcher._full_data_cache.clear()

@@ -607,8 +607,9 @@ result = query("multpl", ["sp500_pe", "shiller_pe", "sp500_div_yield"])
 
 ### MOEA 台灣外銷訂單 (`"moea"`)
 
-- 底層：`selenium` + `webdriver-manager` 網頁爬蟲（自動管理 ChromeDriver）
-- 免 API key，需要 Chrome 瀏覽器
+- 底層：`selenium` + `webdriver-manager` 操作網頁後點擊「下載報表」下載全量 .xls（每日快取於 `/tmp/financial_data_query/`，同日再查詢直接讀本地檔，不開瀏覽器）
+- 免 API key，需要 Chrome 瀏覽器與 `python-calamine`
+- 數值為經濟部原始數據（含小數）；網頁表格顯示的四捨五入整數僅供展示
 - 資料來源：經濟部出口貿易統計 (https://service.moea.gov.tw/EE520/investigate/InvestigateBA.aspx)
 - 資料範圍：1984-09 至今，每月更新
 

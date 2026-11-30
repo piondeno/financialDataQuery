@@ -15,6 +15,11 @@ ROC_EPOCH_AD = 1911
 # MOEA earliest date option
 MOEA_EARLIEST_DATE = "73年9月"
 
+# Daily .xls cache directory for browser-download sources (tw_ndc, moea).
+# /tmp is auto-cleared on reboot; the mtime freshness check additionally
+# guarantees daily freshness on machines that never reboot.
+XLS_CACHE_DIR = "/tmp/financial_data_query"
+
 # Epoch timestamp for Highcharts data conversion
 EPOCH = pd.Timestamp("1970-01-01", tz="UTC")
 

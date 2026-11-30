@@ -31,6 +31,11 @@ macroMicro = [
     "undetected-chromedriver>=3.5",
     "selenium>=4.0",
 ]
+moea = [
+    "selenium>=4.0",
+    "webdriver-manager>=4.0",
+    "python-calamine>=0.4",
+]
 finra_margin = [
     "openpyxl>=3.1",
 ]

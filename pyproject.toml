@@ -25,6 +25,7 @@ stooq = [
 tw_ndc = [
     "undetected-chromedriver>=3.5",
     "selenium>=4.0",
+    "python-calamine>=0.4",
 ]
 macroMicro = [
     "undetected-chromedriver>=3.5",

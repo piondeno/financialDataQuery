@@ -337,8 +337,8 @@ result = query("ici", ["mmf_gov_total", "mmf_prime_total", "mmf_taxexempt_total"
 
 ### NCD 台灣經濟指標 (`"tw_eco"`)
 
-- 底層：`undetected_chromedriver` + Selenium 網頁爬蟲
-- 免 API key，需要 Chrome 瀏覽器
+- 底層：`undetected_chromedriver` 操作網頁後點擊「下載.xls」下載全量資料（每日快取於 `/tmp/financial_data_query/`，同日再查詢直接讀本地檔，不開瀏覽器）
+- 免 API key，需要 Chrome 瀏覽器與 `python-calamine`
 - 資料來源：國家發展委員會景氣偵測系統 (https://index.ndc.gov.tw/n/zh_tw/data/eco/index#/)
 - 資料範圍：1982-01 至今，每月更新
 
@@ -387,8 +387,8 @@ result = query("tw_eco", ["領先指標綜合指數(點)", "失業率(%)"])
 
 ### NCD 台灣 PMI (`"tw_pmi"`)
 
-- 底層：`undetected_chromedriver` + Selenium 網頁爬蟲
-- 免 API key，需要 Chrome 瀏覽器
+- 底層：`undetected_chromedriver` 操作網頁後點擊「下載.xls」下載全量資料（每日快取於 `/tmp/financial_data_query/`，同日再查詢直接讀本地檔，不開瀏覽器）
+- 免 API key，需要 Chrome 瀏覽器與 `python-calamine`
 - 資料來源：國家發展委員會採購經理人指數 (https://index.ndc.gov.tw/n/zh_tw/data/PMI#/)
 - 資料範圍：2012-07 至今，每月更新
 

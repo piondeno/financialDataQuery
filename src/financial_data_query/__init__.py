@@ -282,6 +282,8 @@ _SOURCE_MODULES = {
     "investing_pmi": ("financial_data_query.sources.investing_pmi", "InvestingPmiFetcher"),
     # Japanese MOF International Transactions in Securities (Weekly)
     "jpInterTransactions": ("financial_data_query.sources.jp_inter_transactions", "JpInterTransactionsFetcher"),
+    # CFTC Commitments of Traders (weekly futures positioning)
+    "cftc": ("financial_data_query.sources.cftc_cot", "CftcCotFetcher"),
 }
 
 

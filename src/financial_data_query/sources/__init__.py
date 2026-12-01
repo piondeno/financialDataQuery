@@ -99,5 +99,11 @@ try:
 except ImportError:
     pass
 
+try:
+    from financial_data_query.sources.cftc_cot import CftcCotFetcher
+    Registry.register(CftcCotFetcher)
+except ImportError:
+    pass
+
 Registry.register(YahooFetcher)
 Registry.register(FredFetcher)

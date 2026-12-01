@@ -609,3 +609,89 @@ OptionCharts 選擇權歷史數據（日頻），支援 `frequency` 參數做週
 - 資料範圍：2005-01 至今，每週更新
 - 日期以每週結束日（週六）標記
 
+---
+
+## 資料源：`cftc`
+
+CFTC Commitments of Traders (COT) 期貨持倉分佈報告（週頻，每週二數據，週五發布）。免 API key。
+
+### 常用合約代號（contract_market_name）
+
+> 使用 `search_contracts(keyword)` 可搜尋完整合約清單。
+
+#### 貴金屬 / 能源 / 農產品（Disaggregated 報告）
+
+| 類別 | 代號 | 中文說明 |
+|------|------|---------|
+| 貴金屬 | `GOLD` | COMEX 黃金 |
+| 貴金屬 | `SILVER` | COMEX 白銀 |
+| 貴金屬 | `PLATINUM` | NYMEX 鉑金 |
+| 能源 | `CRUDE OIL, LIGHT SWEET-WTI` | WTI 原油 (ICE) |
+| 能源 | `CRUDE OIL, BRENT` | 布蘭特原油 (NYMEX) |
+| 能源 | `NAT GAS` | 天然氣 (NYMEX) |
+| 能源 | `GASOLINE RBOB` | RBOB 汽油 |
+| 農產品 | `CORN` | CBOT 玉米 |
+| 農產品 | `WHEAT-SRW` | CBOT 軟紅冬小麥 |
+| 農產品 | `SOYBEANS` | CBOT 大豆 |
+| 農產品 | `COTTON NO. 2` | ICE 棉花 |
+| 金屬 | `COPPER` | COMEX 銅 |
+
+#### 金融期貨（TFF 報告，自動路由）
+
+| 類別 | 代號 | 中文說明 |
+|------|------|---------|
+| 匯率 | `EURO FX` | 歐元兌美元 (CME) |
+| 匯率 | `JPY` | 日元兌美元 (CME) |
+| 匯率 | `BRITISH POUND` | 英鎊兌美元 (CME) |
+| 匯率 | `SWISS FRANC` | 瑞士法郎 (CME) |
+| 匯率 | `AUSTRALIAN DOLLAR` | 澳元 (CME) |
+| 匯率 | `MEXICAN PESO` | 墨西哥披索 (CME) |
+| 匯率 | `CANADIAN DOLLAR` | 加元 (CME) |
+| 匯率 | `CHINESE YUAN` | 離岸人民幣 (CME) |
+| 利率 | `US T-BOND` | 美國長期國債期貨 (CBOT) |
+| 利率 | `US T-NOTE` | 美國中期國債期貨 (CBOT) |
+| 利率 | `FED FUNDS` | 聯邦基金期貨 (CME) |
+| 股指 | `S&P 500` | S&P 500 期貨 (CME) |
+| 股指 | `NASDAQ 100` | NASDAQ 100 期貨 (CME) |
+| 股指 | `DOW JONES IND AVG` | 道瓊工業指數期貨 (CME) |
+| 波動率 | `VIX` | VIX 期貨 (CBOE) |
+
+呼叫格式：`{"source":"cftc","symbols":["GOLD"]}`
+
+**回傳欄位（Disaggregated）：**
+
+| 欄位 | 說明 |
+|------|------|
+| `open_interest` | 總未平仓合約數 |
+| `managed_money_long` / `_short` / `_spread` | 投機基金（Managed Money）持倉 |
+| `producer_long` / `_short` | 產業避險者（Producer/Merchant）持倉 |
+| `swap_dealer_long` / `_short` / `_spread` | 掉期交易商持倉 |
+| `other_reportable_long` / `_short` / `_spread` | 其他可報告交易者持倉 |
+| `nonreportable_long` / `_short` | 不可報告（小額）交易者持倉 |
+
+**回傳欄位（TFF）：**
+
+| 欄位 | 說明 |
+|------|------|
+| `open_interest` | 總未平仓合約數 |
+| `leveraged_funds_long` / `_short` / `_spread` | 對沖基金/槓桿基金持倉 |
+| `asset_manager_long` / `_short` / `_spread` | 資產管理人/機構持倉 |
+| `dealer_intermediary_long` / `_short` / `_spread` | 交易商/中介持倉 |
+| `other_reportable_long` / `_short` / `_spread` | 其他可報告交易者持倉 |
+
+**回傳欄位（Legacy）：**
+
+| 欄位 | 說明 |
+|------|------|
+| `noncommercial_long` / `_short` / `_spread` | 投機者（Non-Commercial）持倉 |
+| `commercial_long` / `_short` | 避險者（Commercial）持倉 |
+
+**注意事項：**
+- Symbol 為 CFTC 的 `contract_market_name`（大寫英文），非 Yahoo 代號
+- 自動路由：商品→Disaggregated，金融→TFF，找不到→Legacy
+- 可用 `frequency` 強制指定報告類型：`"disagg_fut"`, `"disagg_comb"`, `"tff_fut"`, `"tff_comb"`, `"legacy_fut"`, `"legacy_comb"`
+- 可用 `sub_field` 選取單一欄位（如 `"managed_money_long"`）
+- 資料範圍：Disaggregated/TFF 自 2006-06；Legacy 自 1986-01
+- 搜尋合約名稱：`from financial_data_query.sources.cftc_cot import search_contracts; search_contracts("GOLD")`
+- 無需安裝額外依賴（僅用 requests）
+

@@ -1,6 +1,6 @@
 ---
 name: financial-data-query
-description: 統一金融資料查詢 API，支援 Yahoo Finance、FRED、Stooq、AkShare、MOEA、FINRA、ICI、台灣 NCD（tw_eco/tw_pmi）、MacroMicro、Zillow、OptionCharts、MQL5、Eulerpool、Investing.com CDS/PMI、日本 MOF 國際證券交易（jpInterTransactions）等多個資料來源
+description: 統一金融資料查詢 API，支援 Yahoo Finance、FRED、Stooq、AkShare、MOEA、FINRA、ICI、台灣 NCD（tw_eco/tw_pmi）、MacroMicro、Zillow、OptionCharts、MQL5、Eulerpool、Investing.com CDS/PMI、日本 MOF 國際證券交易（jpInterTransactions）、Macrotrends 信用利差等多個資料來源
 ---
 
 # Financial Data Query — 使用方式

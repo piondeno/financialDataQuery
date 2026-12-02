@@ -284,6 +284,8 @@ _SOURCE_MODULES = {
     "jpInterTransactions": ("financial_data_query.sources.jp_inter_transactions", "JpInterTransactionsFetcher"),
     # CFTC Commitments of Traders (weekly futures positioning)
     "cftc": ("financial_data_query.sources.cftc_cot", "CftcCotFetcher"),
+    # Macrotrends.net credit spreads (browser-based, Cloudflare)
+    "macrotrends": ("financial_data_query.sources.macrotrends", "MacrotrendsFetcher"),
 }
 
 

@@ -50,6 +50,10 @@ eulerpool = [
 investing = [
     "cloudscraper>=1.2.71",
 ]
+macrotrends = [
+    "undetected-chromedriver>=3.5",
+    "selenium>=4.0",
+]
 
 [build-system]
 requires = ["setuptools>=68.0"]

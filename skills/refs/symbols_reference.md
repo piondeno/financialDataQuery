@@ -695,3 +695,25 @@ CFTC Commitments of Traders (COT) 期貨持倉分佈報告（週頻，每週二�
 - 搜尋合約名稱：`from financial_data_query.sources.cftc_cot import search_contracts; search_contracts("GOLD")`
 - 無需安裝額外依賴（僅用 requests）
 
+## 資料源：`macrotrends`
+
+Macrotrends.net 信用利差數據（日頻，1996 至今）。需要 Chrome 瀏覽器通過 Cloudflare。
+
+| Symbol | 說明 |
+|--------|------|
+| `bb_high_yield_oas` | ICE BofA BB & Lower 高收益債 OAS（%） |
+| `ccc_high_yield_oas` | ICE BofA CCC & Lower 高收益債 OAS（%） |
+
+**回傳欄位：**
+
+| 欄位 | 說明 |
+|------|------|
+| `date` | 日頻日期 |
+| `value` | OAS 利差（%） |
+
+**注意事項：**
+- 需要 `pip install financial-data-query[macrotrends]`
+- 每日本地快取（`/tmp/financial_data_query/macrotrends_{pageId}.json`），同日後續查詢不開瀏覽器
+- Cloudflare 保護，headless Chrome 會被擋；無顯示器需 `xvfb-run`
+- 批量查詢共用瀏覽器 session
+

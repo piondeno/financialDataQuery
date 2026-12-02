@@ -16,6 +16,7 @@ _UC_INSTALL_HINTS = {
     "tw_pmi": "pip install financial-data-query[tw_ndc]",
     "macroMicro": "pip install financial-data-query[macroMicro]",
     "moea": "pip install financial-data-query[moea]",
+    "macrotrends": "pip install financial-data-query[macrotrends]",
 }
 
 

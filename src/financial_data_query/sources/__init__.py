@@ -105,5 +105,11 @@ try:
 except ImportError:
     pass
 
+try:
+    from financial_data_query.sources.macrotrends import MacrotrendsFetcher
+    Registry.register(MacrotrendsFetcher)
+except ImportError:
+    pass
+
 Registry.register(YahooFetcher)
 Registry.register(FredFetcher)

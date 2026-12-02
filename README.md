@@ -34,7 +34,7 @@ df = query("yahoo", "AAPL", output="dataframe")
 
 | 參數 | 類型 | 說明 |
 |------|------|------|
-| `source` | `str` | 資料來源名稱：`"yahoo"`, `"fred"`, `"stooq"`, `"akshare"`, `"finra_margin"`, `"ici"`, `"tw_eco"`, `"tw_pmi"`, `"macroMicro"`, `"usTreasuryApi"`, `"multpl"`, `"moea"`, `"zillow"`, `"optioncharts"`, `"mql5"`, `"eulerpool"`, `"investing"`, `"investing_pmi"`, `"jpInterTransactions"` |
+| `source` | `str` | 資料來源名稱：`"yahoo"`, `"fred"`, `"stooq"`, `"akshare"`, `"finra_margin"`, `"ici"`, `"tw_eco"`, `"tw_pmi"`, `"macroMicro"`, `"usTreasuryApi"`, `"multpl"`, `"moea"`, `"zillow"`, `"optioncharts"`, `"mql5"`, `"eulerpool"`, `"investing"`, `"investing_pmi"`, `"jpInterTransactions"`, `"cftc"`, `"macrotrends"` |
 | `symbol` | `str \| list[str]` | 商品代碼，或代號清單進行批量查詢 |
 | `start` | `str` | 開始日期 `YYYY-MM-DD`，可選 |
 | `end` | `str` | 結束日期 `YYYY-MM-DD`，可選 |
@@ -973,6 +973,38 @@ result = query("jpInterTransactions", "all", start="2025-01-01", end="2025-12-31
 # 指定欄位：日本投資者對外淨買入股票
 result = query("jpInterTransactions", "all", sub_field="outward_equity_net")
 ```
+
+### Macrotrends.net 信用利差 (`"macrotrends"`)
+
+- 底層：undetected-chromedriver 通過 Cloudflare + 頁內同步 XHR 取 JSON API
+- 免 API key，需要 Chrome 瀏覽器
+- 資料來源：https://www.macrotrends.net/
+- 資料範圍：1996 至今，日頻更新
+- 單位：%（OAS 信用利差）
+- 每日本地快取（JSON 檔案），同日後續查詢不開瀏覽器
+
+**Symbols：**
+
+| Symbol | 說明 |
+|--------|------|
+| `bb_high_yield_oas` | ICE BofA BB & Lower 高收益債 OAS |
+| `ccc_high_yield_oas` | ICE BofA CCC & Lower 高收益債 OAS |
+
+```python
+# 安裝額外依賴
+pip install financial-data-query[macrotrends]
+
+# 查詢 BB 級高收益債信用利差
+result = query("macrotrends", "bb_high_yield_oas")
+
+# 指定日期範圍
+result = query("macrotrends", "bb_high_yield_oas", start="2020-01-01", end="2024-12-31")
+
+# 批量查詢（共用瀏覽器 session）
+result = query("macrotrends", ["bb_high_yield_oas", "ccc_high_yield_oas"])
+```
+
+⚠️ Macrotrends.net 有 Cloudflare 保護，headless Chrome 會被擋；無顯示器環境需用 `xvfb-run` 執行。
 
 ## 設定
 

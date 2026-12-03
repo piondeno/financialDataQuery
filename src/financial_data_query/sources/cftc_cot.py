@@ -171,7 +171,11 @@ class CftcCotFetcher(DataSourceFetcher):
         sub_field: str | None = None,
         frequency: str | None = None,
     ) -> pd.DataFrame:
-        contract = symbol.strip().upper()
+        raw = symbol.strip()
+        # CFTC 的 contract_market_name 多為全大寫，但部分新名稱含混合大小寫
+        # （如 'NASDAQ-100 Consolidated'），而 Socrata 的 $where 精確匹配區分大小寫。
+        # 先以原字串查，找不到再退回大寫（維持舊行為相容）。
+        candidates = [raw] if raw.isupper() else [raw, raw.upper()]
 
         # Determine which datasets to search
         if frequency and frequency in _DATASETS:
@@ -180,14 +184,15 @@ class CftcCotFetcher(DataSourceFetcher):
             search_order = _DEFAULT_SEARCH_ORDER
 
         last_error = None
-        for dataset_key in search_order:
-            try:
-                df = self._fetch_from_dataset(dataset_key, contract, start, end)
-                if df is not None and not df.empty:
-                    return df
-            except FetchError as e:
-                last_error = e
-                continue
+        for contract in candidates:
+            for dataset_key in search_order:
+                try:
+                    df = self._fetch_from_dataset(dataset_key, contract, start, end)
+                    if df is not None and not df.empty:
+                        return df
+                except FetchError as e:
+                    last_error = e
+                    continue
 
         raise FetchError(
             f"找不到合約「{symbol}」的 COT 資料。"

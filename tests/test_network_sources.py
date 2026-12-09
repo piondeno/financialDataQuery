@@ -163,6 +163,46 @@ class TestMultplNetwork:
 
 
 @pytest.mark.network
+class TestDqydjNetwork:
+    """DQYDJ S&P 500 valuation tests."""
+
+    def test_single_query_ps(self):
+        from financial_data_query import query
+        result = query("dqydj", "sp500_ps", start="2023-01-01", end="2023-12-31",
+                       output="json")
+        assert isinstance(result, dict)
+        assert "sp500_ps" in result
+        assert len(result["sp500_ps"]) > 0
+
+    def test_batch_shares_downloaded_page(self):
+        from financial_data_query import query
+        result = query("dqydj", ["sp500_pe", "sp500_div_yield"],
+                       start="2023-01-01", end="2023-12-31", output="json")
+        assert len(result["sp500_pe"]) > 0
+        assert len(result["sp500_div_yield"]) > 0
+
+    def test_dataframe_output(self):
+        from financial_data_query import query
+        result = query("dqydj", "sp500_ps", start="2023-01-01", end="2023-12-31",
+                       output="dataframe")
+        assert isinstance(result, pd.DataFrame)
+        assert len(result) > 0
+        assert result.index.max() <= pd.Timestamp("2023-12-31")
+
+    def test_cross_check_against_shiller_pe(self):
+        """dqydj and the Shiller dataset agree on the monthly P/E."""
+        from financial_data_query import query
+        ours = query("dqydj", "sp500_pe", start="2023-01-01", end="2023-12-31",
+                     output="dataframe")
+        theirs = query("multpl", "sp500_pe", start="2023-01-01", end="2023-12-31",
+                       output="dataframe")
+        common = ours.index.intersection(theirs.index)
+        assert len(common) >= 6
+        diff = (ours.loc[common, "value_ratio"] - theirs.loc[common, "value_ratio"]).abs()
+        assert (diff <= 0.05).all()
+
+
+@pytest.mark.network
 class TestZillowNetwork:
     """Zillow tests."""
 

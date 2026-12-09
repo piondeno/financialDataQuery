@@ -266,6 +266,8 @@ _SOURCE_MODULES = {
     "usTreasuryApi": ("financial_data_query.sources.us_treasury", "UsTreasuryFetcher"),
     # Multpl (HTTP scraping)
     "multpl": ("financial_data_query.sources.multpl", "MultplFetcher"),
+    # DQYDJ S&P 500 valuation ratios (HTML table scraping, 1-day disk cache)
+    "dqydj": ("financial_data_query.sources.dqydj", "DqydjFetcher"),
     # AkShare (China market data)
     "akshare": ("financial_data_query.sources.akshare", "AkShareFetcher"),
     # Zillow real estate data

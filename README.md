@@ -34,7 +34,7 @@ df = query("yahoo", "AAPL", output="dataframe")
 
 | 參數 | 類型 | 說明 |
 |------|------|------|
-| `source` | `str` | 資料來源名稱：`"yahoo"`, `"fred"`, `"stooq"`, `"akshare"`, `"finra_margin"`, `"ici"`, `"tw_eco"`, `"tw_pmi"`, `"macroMicro"`, `"usTreasuryApi"`, `"multpl"`, `"moea"`, `"zillow"`, `"optioncharts"`, `"mql5"`, `"eulerpool"`, `"investing"`, `"investing_pmi"`, `"jpInterTransactions"`, `"cftc"`, `"macrotrends"`, `"gdpnow"` |
+| `source` | `str` | 資料來源名稱：`"yahoo"`, `"fred"`, `"stooq"`, `"akshare"`, `"finra_margin"`, `"ici"`, `"tw_eco"`, `"tw_pmi"`, `"macroMicro"`, `"usTreasuryApi"`, `"multpl"`, `"dqydj"`, `"moea"`, `"zillow"`, `"optioncharts"`, `"mql5"`, `"eulerpool"`, `"investing"`, `"investing_pmi"`, `"jpInterTransactions"`, `"cftc"`, `"macrotrends"`, `"gdpnow"` |
 | `symbol` | `str \| list[str]` | 商品代碼，或代號清單進行批量查詢 |
 | `start` | `str` | 開始日期 `YYYY-MM-DD`，可選 |
 | `end` | `str` | 結束日期 `YYYY-MM-DD`，可選 |
@@ -73,7 +73,7 @@ list_sources()
 
 依資料源取得方式分為兩層：
 
-- **下載檔案型**（`gdpnow`、`moea`、`tw_eco`/`tw_pmi`、`finra_margin`、`ici`、`jpInterTransactions`、`zillow`、`multpl`、`macrotrends`）：下載的資料檔以 **1 天磁碟快取**存放於 `/tmp/financial_data_query/`（以檔案修改日期判斷，當日有效、重開機自動清除），同日後續查詢不重新下載；解析結果另做程序內記憶體快取。
+- **下載檔案型**（`gdpnow`、`moea`、`tw_eco`/`tw_pmi`、`finra_margin`、`ici`、`jpInterTransactions`、`zillow`、`multpl`、`dqydj`、`macrotrends`）：下載的資料檔以 **1 天磁碟快取**存放於 `/tmp/financial_data_query/`（以檔案修改日期判斷，當日有效、重開機自動清除），同日後續查詢不重新下載；解析結果另做程序內記憶體快取。
 - **API / 瀏覽器即時型**（`yahoo`、`fred`、`stooq`、`akshare`、`cftc`、`eulerpool`、`investing`、`investing_pmi`、`mql5`、`optioncharts`、`usTreasuryApi`、`macroMicro`）：每次即時抓取，部分來源僅有程序內記憶體快取。
 
 > 快取只影響是否重新下載原始檔，回傳內容仍依 `start`/`end` 即時截取。`stooq` 含當日即時行情，刻意不做磁碟快取。
@@ -579,16 +579,16 @@ result = query("usTreasuryApi", ["note_2y", "note_10y", "bond_30y"])
 
 ### Multpl (`"multpl"`)
 
-- 底層：`requests` + `pandas.read_html` 網頁爬蟲
+- 底層：`requests` + `xlrd` 解析 Shiller `ie_data.xls`
 - 免 API key
-- 資料來源：Multpl (https://www.multpl.com)
-- 資料範圍：1870 年至今（Shiller PE），每月/每季更新
+- 資料來源：Shiller (https://shillerdata.com)
+- 資料範圍：1871 年至今，每月更新
+- 注意：Shiller 數據無 Sales 欄位，本銷比（P/S）請改用 `"dqydj"`
 
 **Symbols：**
 
 | Symbol | 說明 | 頻率 |
 |--------|------|------|
-| `sp500_ps` | S&P 500 本銷比 (Price to Sales) | 季 |
 | `sp500_div_yield` | S&P 500 殖利率 (Dividend Yield) | 月 |
 | `sp500_pe` | S&P 500 本益比 (PE Ratio) | 月 |
 | `shiller_pe` | Shiller 本益比 (CAPE) | 月 |
@@ -609,6 +609,47 @@ result = query("multpl", "sp500_div_yield", start="2020-01-01", end="2024-12-31"
 # 批量查詢
 result = query("multpl", ["sp500_pe", "shiller_pe", "sp500_div_yield"])
 ```
+
+### DQYDJ S&P 500 估值 (`"dqydj"`)
+
+- 底層：`requests` + `pandas.read_html` 解析頁面 `<details>` 內的 HTML 資料表（頁面頂部圖表為前端繪製，不含資料）
+- 免 API key
+- 資料來源：DQYDJ (https://dqydj.com)
+- 資料範圍：`sp500_ps` 自 1946-01；P/E 與各收益率自 1871-01；皆到最新月份，頁面持續更新
+- 每個頁面以 **1 天磁碟快取**存放於 `/tmp/financial_data_query/dqydj_<slug>.html`，解析結果另做程序內快取
+
+**Symbols：**
+
+| Symbol | 說明 | 頻率 | 頁面 |
+|--------|------|------|------|
+| `sp500_ps` | S&P 500 本銷比 (Price/Sales) | 月 | `sp-500-ps-ratio` |
+| `sp500_pe` | S&P 500 本益比 (Price/Earnings) | 月 | `sp-500-pe-ratio` |
+| `sp500_div_yield` | S&P 500 殖利率 (%) | 月 | `sp-500-dividend-yield` |
+| `sp500_earn_yield` | S&P 500 盈餘收益率 (%) | 月 | `sp-500-earnings-yield` |
+| `sp500_ppe` | S&P 500 高峰盈餘本益比 (PPE) | 月 | `sp-500-price-to-peak-earnings` |
+| `sp500_peak_earn_yield` | S&P 500 高峰盈餘收益率 (%) | 月 | `sp-500-peak-earnings-yield` |
+
+**回傳欄位：** `value`（該 symbol 的比率）加上同一張表的輔助欄位 `index_average`（指數月均點位）與 `sales_per_share` / `earnings_per_share` / `dividend_per_share` / `peak_earnings_per_share`；PPE 頁面另有 CPI 調整欄位 `cpi_peak_earnings_per_share`、`cpi_ppe`、`cpi_peak_earnings_yield`。用 `sub_field` 可只取其中一欄。
+
+```python
+# 查詢 S&P 500 本銷比（Shiller 數據沒有這個指標）
+result = query("dqydj", "sp500_ps")
+
+# 指定日期範圍
+result = query("dqydj", "sp500_pe", start="2000-01-01")
+
+# 批量查詢（同一頁面只下載一次）
+result = query("dqydj", ["sp500_ps", "sp500_pe", "sp500_div_yield"])
+
+# 只取每股營收
+result = query("dqydj", "sp500_ps", sub_field="sales_per_share")
+```
+
+**注意：**
+
+- 日期一律為每月 1 日；數值是該月的**月均指數**與**滾動12月（TTM）**財務數據，非月末點值
+- 已去除 `$`、`,`、`%`、`†`（dqydj 的估計值記號）；`—` 轉為略過該列
+- 與 `multpl`（Shiller）交叉驗證：2026-08、2026-09 的 P/E 與殖利率兩源數值一致
 
 ### MOEA 台灣外銷訂單 (`"moea"`)
 

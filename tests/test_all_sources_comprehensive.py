@@ -65,6 +65,7 @@ SOURCE_SPECS = [
     ("macroMicro",   True),
     ("usTreasuryApi",False),
     ("multpl",       False),
+    ("dqydj",        False),
     ("akshare",      True),
     ("zillow",       False),
     ("optioncharts", True),
@@ -85,7 +86,7 @@ def _mock_sources_fixture():
     import financial_data_query as fdq
     real_sources = ["yahoo", "fred", "stooq", "tw_eco", "tw_pmi", "moea",
                     "finra_margin", "ici", "macroMicro", "usTreasuryApi",
-                    "multpl", "akshare", "zillow", "optioncharts"]
+                    "multpl", "dqydj", "akshare", "zillow", "optioncharts"]
     for name in list(Registry.list_sources()):
         if name in real_sources:
             Registry._fetchers.pop(name, None)

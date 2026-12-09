@@ -64,7 +64,7 @@ except DataSourceError as e:
 
 依資料源的取得方式分為兩層：
 
-- **下載檔案型資料源**（gdpnow、moea、tw_eco/tw_pmi、finra_margin、ici、jpInterTransactions、zillow、multpl、macrotrends）：下載的資料檔（xlsx/xls/csv/json）以**1 天磁碟快取**存放於 `/tmp/financial_data_query/`（以檔案修改日期判斷，當日有效、重開機自動清除）；同日後續查詢不重新下載，解析結果另做**程序內記憶體快取**。
+- **下載檔案型資料源**（gdpnow、moea、tw_eco/tw_pmi、finra_margin、ici、jpInterTransactions、zillow、multpl、dqydj、macrotrends）：下載的資料檔（xlsx/xls/csv/json/html）以**1 天磁碟快取**存放於 `/tmp/financial_data_query/`（以檔案修改日期判斷，當日有效、重開機自動清除）；同日後續查詢不重新下載，解析結果另做**程序內記憶體快取**。
 - **API / 瀏覽器即時型資料源**（yahoo、fred、stooq、akshare、cftc、eulerpool、investing、investing_pmi、mql5、optioncharts、usTreasuryApi、macroMicro、fearGreedIndex）：每次查詢即時抓取，僅部分來源有程序內記憶體快取避免重複下載（跨程序不共享，重啟即失效）。
 
 > 快取只影響「是否重新下載原始檔」，不影響回傳內容：每次仍依 `start`/`end` 即時截取。stooq 因含當日即時行情，刻意不做磁碟快取。

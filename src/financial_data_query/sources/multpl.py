@@ -31,7 +31,6 @@ _COL_CPI = 4     # Consumer Price Index
 _COL_CAPE = 12   # Cyclically Adjusted PE (Shiller PE)
 
 _SYMBOL_MAP = {
-    "sp500_ps": "price_to_sales",
     "sp500_div_yield": "div_yield",
     "sp500_pe": "pe_ratio",
     "shiller_pe": "cape",
@@ -88,11 +87,14 @@ class MultplFetcher(DataSourceFetcher):
     Provides the same symbol interface as the former multpl.com scraper.
     The underlying spreadsheet is downloaded once per process and cached
     at class level; the query system's disk cache handles persistence.
+
+    Price-to-sales is not part of the Shiller dataset — use the ``dqydj``
+    source for the S&P 500 P/S ratio.
     """
 
     source_name = "multpl"
     _symbol_unit_map = {
-        "sp500_pe": "ratio", "shiller_pe": "ratio", "sp500_ps": "ratio",
+        "sp500_pe": "ratio", "shiller_pe": "ratio",
         "sp500_div_yield": "pct", "sp500_earn_yield": "pct",
         "sp500_price": "usd", "sp500_earn_growth": "pct",
     }
@@ -150,12 +152,6 @@ class MultplFetcher(DataSourceFetcher):
         frequency: str | None = None,
     ) -> pd.DataFrame:
         validate_symbol(symbol, _SYMBOL_MAP, self.source_name)
-
-        if symbol == "sp500_ps":
-            raise FetchError(
-                "sp500_ps (Price-to-Sales) is not available from the "
-                "Shiller dataset. Consider using an alternative source."
-            )
 
         raw = self._load()
 

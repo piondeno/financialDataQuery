@@ -376,11 +376,29 @@
 | 估值 | `shiller_pe` | Shiller P/E（循環調整本益比 CAPE） |
 | 收益 | `sp500_earn_yield` | S&P 500 earnings yield（盈餘收益率） |
 | 股息 | `sp500_div_yield` | S&P 500 dividend yield（股息收益率/殖利率） |
-| 估值 | `sp500_ps` | S&P 500 price-to-sales（股價/營收比 P/S） |
 | 成長 | `sp500_earn_growth` | S&P 500 earnings growth（盈餘成長率） |
 | 價格 | `sp500_price` | S&P 500 historical prices（歷史價格） |
 
 呼叫格式：`{"source":"multpl","symbols":["sp500_pe"]}`
+
+注意：Shiller 數據無 Sales 欄位，本銷比請改用 `dqydj`。
+
+---
+
+## 資料源：`dqydj`
+
+| 類別 | 代號 | 中文說明 |
+|------|------|---------|
+| 估值 | `sp500_ps` | S&P 500 price-to-sales（股價/營收比 P/S，月頻 1946 至今） |
+| 估值 | `sp500_pe` | S&P 500 price-to-earnings（本益比，月頻 1871 至今） |
+| 估值 | `sp500_ppe` | S&P 500 price-to-peak-earnings（高峰盈餘本益比） |
+| 收益 | `sp500_earn_yield` | S&P 500 earnings yield（盈餘收益率） |
+| 收益 | `sp500_peak_earn_yield` | S&P 500 peak earnings yield（高峰盈餘收益率） |
+| 股息 | `sp500_div_yield` | S&P 500 dividend yield（股息收益率/殖利率） |
+
+輔助欄位（`sub_field` 可選取）：`index_average`、`sales_per_share`、`earnings_per_share`、`dividend_per_share`、`peak_earnings_per_share`、`cpi_ppe`、`cpi_peak_earnings_per_share`、`cpi_peak_earnings_yield`
+
+呼叫格式：`{"source":"dqydj","symbols":["sp500_ps"]}`
 
 ---
 

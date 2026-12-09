@@ -14,7 +14,6 @@ S&P 500 估值與歷史數據，資料來源為 Shiller ie_data.xls（Robert Shi
 
 | Symbol | 說明 | 頻率 | 備註 |
 |--------|------|------|------|
-| `sp500_ps` | S&P 500 本銷比 (Price to Sales) | — | ❌ 不可用（Shiller 數據無 Sales 欄位） |
 | `sp500_div_yield` | S&P 500 殖利率 (Dividend Yield) | 月 | D/P × 100 |
 | `sp500_pe` | S&P 500 本益比 (PE Ratio) | 月 | P/E（滾動12月盈餘） |
 | `shiller_pe` | Shiller 本益比 (CAPE) | 月 | 直接取自 CAPE 欄 |
@@ -59,7 +58,7 @@ result = query("multpl", ["sp500_pe", "shiller_pe", "sp500_div_yield"])
 - 所有數據來自 Shiller `ie_data.xls`（GoDaddy CDN 託管），下載的 `.xls` 以 **1 天磁碟快取**存放於 `/tmp/financial_data_query/multpl.xls`（當日有效），同日後續查詢不重新下載，解析結果另做程序內快取
 - `sp500_pe`、`sp500_div_yield`、`sp500_earn_yield` 由原始 P/D/E 欄計算
 - `sp500_earn_growth` 為滾動12月盈餘的 YoY 變化率，僅在季末取值（因盈餘數據本質為季報插值）
-- `sp500_ps`（Price-to-Sales）無法從 Shiller 數據取得，查詢時拋出 FetchError
+- 本銷比（Price-to-Sales）不在 Shiller 數據中，`multpl` 沒有 `sp500_ps`；請改用 `"dqydj"` 資料源（見 `refs/dqydj.md`）
 
 ## 注意事項
 

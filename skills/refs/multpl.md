@@ -56,7 +56,7 @@ result = query("multpl", ["sp500_pe", "shiller_pe", "sp500_div_yield"])
 
 ## 資料建構說明
 
-- 所有數據來自 Shiller `ie_data.xls`（GoDaddy CDN 託管），每次查詢下載一次並在 process 內快取
+- 所有數據來自 Shiller `ie_data.xls`（GoDaddy CDN 託管），下載的 `.xls` 以 **1 天磁碟快取**存放於 `/tmp/financial_data_query/multpl.xls`（當日有效），同日後續查詢不重新下載，解析結果另做程序內快取
 - `sp500_pe`、`sp500_div_yield`、`sp500_earn_yield` 由原始 P/D/E 欄計算
 - `sp500_earn_growth` 為滾動12月盈餘的 YoY 變化率，僅在季末取值（因盈餘數據本質為季報插值）
 - `sp500_ps`（Price-to-Sales）無法從 Shiller 數據取得，查詢時拋出 FetchError

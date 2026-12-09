@@ -1,8 +1,9 @@
 from abc import ABC, abstractmethod
 import time
 import os
+from datetime import date
 import pandas as pd
-from financial_data_query.constants import DATE_FORMAT
+from financial_data_query.constants import DATE_FORMAT, XLS_CACHE_DIR
 from financial_data_query.errors import FetchError
 
 
@@ -42,6 +43,54 @@ def _cleanup_file(path: str) -> None:
         os.unlink(path)
     except OSError:
         pass
+
+
+# ---------------------------------------------------------------------------
+# Daily file-download cache (shared by sources that fetch a data file)
+#
+# A source that obtains its data by downloading a file (xlsx/xls/csv) should
+# cache that file on disk for one day: re-download only when the cached file
+# is missing or was not written today. /tmp is cleared on reboot; the mtime
+# freshness check additionally guarantees daily freshness without rebooting.
+# ---------------------------------------------------------------------------
+
+def daily_cache_path(name: str) -> str:
+    """Path for a per-day cached download under the shared cache dir."""
+    return os.path.join(XLS_CACHE_DIR, name)
+
+
+def is_fresh_today(path: str) -> bool:
+    """True if the file exists and was last modified today."""
+    try:
+        return date.fromtimestamp(os.path.getmtime(path)) == date.today()
+    except OSError:
+        return False
+
+
+def ensure_daily_file(dest_path: str, fetch_bytes) -> str:
+    """Return dest_path, re-downloading via fetch_bytes() unless fresh today.
+
+    fetch_bytes: callable returning the raw bytes to write. The download is
+    written atomically; a stale file is replaced. Returns the path to use.
+    """
+    if is_fresh_today(dest_path):
+        return dest_path
+    os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+    if os.path.exists(dest_path):
+        os.remove(dest_path)
+    data = fetch_bytes()
+    tmp = f"{dest_path}.{int(time.time())}.part"
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, dest_path)
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    return dest_path
 
 
 def validate_symbol(symbol: str, symbol_map: dict, source_name: str) -> None:

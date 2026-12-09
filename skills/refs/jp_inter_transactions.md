@@ -74,5 +74,6 @@ result = query("jpInterTransactions", "all", sub_field="inward_lt_debt_net")
 ## 注意事項
 
 - 每次查詢下載完整 CSV（約 1100+ 行），資料量小
+- **1 天磁碟快取**：CSV 存放於 `/tmp/financial_data_query/jpInterTransactions.csv`，當日有效；同日後續查詢不重新下載
 - 資料為週頻，日期以每週結束日（週六）標記
 - 最小日期：2005-01-08

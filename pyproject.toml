@@ -54,6 +54,9 @@ macrotrends = [
     "undetected-chromedriver>=3.5",
     "selenium>=4.0",
 ]
+gdpnow = [
+    "python-calamine>=0.4",
+]
 
 [build-system]
 requires = ["setuptools>=68.0"]

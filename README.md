@@ -34,7 +34,7 @@ df = query("yahoo", "AAPL", output="dataframe")
 
 | 參數 | 類型 | 說明 |
 |------|------|------|
-| `source` | `str` | 資料來源名稱：`"yahoo"`, `"fred"`, `"stooq"`, `"akshare"`, `"finra_margin"`, `"ici"`, `"tw_eco"`, `"tw_pmi"`, `"macroMicro"`, `"usTreasuryApi"`, `"multpl"`, `"moea"`, `"zillow"`, `"optioncharts"`, `"mql5"`, `"eulerpool"`, `"investing"`, `"investing_pmi"`, `"jpInterTransactions"`, `"cftc"`, `"macrotrends"` |
+| `source` | `str` | 資料來源名稱：`"yahoo"`, `"fred"`, `"stooq"`, `"akshare"`, `"finra_margin"`, `"ici"`, `"tw_eco"`, `"tw_pmi"`, `"macroMicro"`, `"usTreasuryApi"`, `"multpl"`, `"moea"`, `"zillow"`, `"optioncharts"`, `"mql5"`, `"eulerpool"`, `"investing"`, `"investing_pmi"`, `"jpInterTransactions"`, `"cftc"`, `"macrotrends"`, `"gdpnow"` |
 | `symbol` | `str \| list[str]` | 商品代碼，或代號清單進行批量查詢 |
 | `start` | `str` | 開始日期 `YYYY-MM-DD`，可選 |
 | `end` | `str` | 結束日期 `YYYY-MM-DD`，可選 |
@@ -71,7 +71,12 @@ list_sources()
 
 ### 快取機制
 
-本專案**無快取機制**。每次查詢都直接從資料源即時抓取完整資料，再依日期範圍截取回傳。
+依資料源取得方式分為兩層：
+
+- **下載檔案型**（`gdpnow`、`moea`、`tw_eco`/`tw_pmi`、`finra_margin`、`ici`、`jpInterTransactions`、`zillow`、`multpl`、`macrotrends`）：下載的資料檔以 **1 天磁碟快取**存放於 `/tmp/financial_data_query/`（以檔案修改日期判斷，當日有效、重開機自動清除），同日後續查詢不重新下載；解析結果另做程序內記憶體快取。
+- **API / 瀏覽器即時型**（`yahoo`、`fred`、`stooq`、`akshare`、`cftc`、`eulerpool`、`investing`、`investing_pmi`、`mql5`、`optioncharts`、`usTreasuryApi`、`macroMicro`）：每次即時抓取，部分來源僅有程序內記憶體快取。
+
+> 快取只影響是否重新下載原始檔，回傳內容仍依 `start`/`end` 即時截取。`stooq` 含當日即時行情，刻意不做磁碟快取。
 
 ## 支援的資料來源
 
@@ -1005,6 +1010,73 @@ result = query("macrotrends", ["bb_high_yield_oas", "ccc_high_yield_oas"])
 ```
 
 ⚠️ Macrotrends.net 有 Cloudflare 保護，headless Chrome 會被擋；無顯示器環境需用 `xvfb-run` 執行。
+
+### Atlanta Fed GDPNow (`"gdpnow"`)
+
+- 底層：下載 `GDPTrackingModelDataAndForecasts.xlsx`，組合 `TrackingArchives`（已完成季度）+ `TrackingHistory`（目前季度）
+- 免 API key
+- 資料來源：https://www.atlantafed.org/cqer/research/gdpnow
+- 資料範圍：2014Q2 至今，每月 6–7 次更新
+- 1 天磁碟快取（`/tmp/financial_data_query/gdpnow.xlsx`）
+
+> 每一列 = 一個「預測日期」對某「目標季度」的 nowcast。index `date` 為**預測發布日期**，另含 `quarter` 欄位（`YYYYQn`）。`start`/`end` 篩選預測日期。
+
+**主要 Symbols：** `gdp_nowcast`（headline，%）、`pce`/`gpdi`/`equipment`/`residential`/`government`/`exports`… 等 GDP 成分（%）、`net_exports_current`/`change_inventory_investment`… 等存量（$Bil）、`bea_advance_estimate`/`forecast_error`（僅已完成季度）。完整清單見 `skills/refs/gdpnow.md`。
+
+```python
+# 安裝額外依賴
+pip install financial-data-query[gdpnow]
+
+# 目前季度的 GDP Nowcast 演化
+result = query("gdpnow", "gdp_nowcast", start="2026-09-01")
+
+# DataFrame 含 quarter 欄位，可篩選目標季度
+df = query("gdpnow", "gdp_nowcast", output="dataframe")
+q4 = df[df["quarter"] == "2026Q4"]
+```
+
+⚠️ 淨出口/存貨**存量**欄位基準年不同（已完成季度 2009 年美元、目前季度 2017 年美元），跨季度不可直接比較；年增率成分與 GDP Nowcast 一致可比。
+
+### CNN 恐慌贪婪指数 (`"fearGreedIndex"`)
+
+- 底層：CNN 官方 dataviz JSON API（`production.dataviz.cnn.io/index/fearandgreed/graphdata`），無需解析 HTML
+- 免 API key（僅需 `requests`，已為核心依賴）
+- 資料來源：https://www.cnn.com/markets/fear-and-greed
+- 資料範圍：歷史序列**最長約 5 年**（透過 date 參數端點 `graphdata/YYYY-MM-DD` 回溯；未指定 `start` 預設取最大可用窗口）。CNN 僅保留約 6 年 rolling window，早於 ~5 年的 `start` 會被鉗制到下限
+- 程序內快取（依解析後的日期窗口分鍵快取，同一次執行不重複抓）
+
+> 呼叫方式參考 https://github.com/rambda/fear-greed-index 對 CNN API 的调用（需瀏覽器般的 headers）。
+
+**Symbols：**
+
+| Symbol | 說明 |
+|--------|------|
+| `current` | 當前快照（單列）：總分/評級、各期前值、七成分當前分數與評級 |
+| `fear_greed` | 恐慌贪婪总指数历史序列（`value` = 0–100 分數） |
+| `market_volatility_vix` | 成分歷史：VIX 波動率（原始指標值，index_pts） |
+| `market_momentum_sp500` | 成分歷史：S&P 500 對 125 日均線（原始點位） |
+| `junk_bond_demand` | 成分歷史：垃圾債利差（原始利差，pct） |
+| `stock_price_strength` / `stock_price_breadth` / `put_call_options` / `safe_haven_demand` | 其餘成分原始指標 |
+| `market_volatility_vix_50` / `market_momentum_sp125` | CNN 另附的替代序列 |
+
+**回傳欄位：**
+- 歷史序列：`date`、`value`（依 symbol 附加 `value_score_0_100` / `value_index_pts` / `value_pct` / `value_ratio`）、`rating`（fear/greed 評級）
+- `current`：`score_0_100`、`rating`、`previous_{close,1_week,1_month,1_year}_0_100`、`<成分>_score_0_100`、`<成分>_rating`
+
+```python
+# 當前總分與各成分拆解
+result = query("fearGreedIndex", "current")
+
+# 總指數歷史（0-100 分數）
+result = query("fearGreedIndex", "fear_greed", start="2026-01-01")
+
+# 成分原始指標（如 VIX）+ 評級
+result = query("fearGreedIndex", "market_volatility_vix", start="2026-11-01")
+```
+
+⚠️ 成分 symbol 的 `value` 是該成分的**原始指標值**（VIX 點位、S&P 500 點位、利差…），**非** 0–100 子分數；各成分的 0–100 子分數只在 `current` 快照以 `<成分>_score_0_100` 提供。`rating` 欄位為該時點的 fear/greed 定性評級。
+
+⚠️ 歷史最長約 5 年（CNN rolling window 限制）；需要 2011 年起的完整歷史請用社群存檔（如 whit3rabbit/fear-greed-data）。
 
 ## 設定
 

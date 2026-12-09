@@ -3,6 +3,7 @@ import tempfile
 from unittest.mock import MagicMock, patch
 import pandas as pd
 import pytest
+import financial_data_query.base as base_module
 from financial_data_query.sources.ici import IciFetcher
 from financial_data_query.errors import FetchError
 
@@ -46,8 +47,20 @@ def _mock_curl_download(xls_path: str) -> MagicMock:
 class TestIciFetcher:
     def setup_method(self):
         self.fetcher = IciFetcher()
-        # Clear class-level cache to avoid interference between tests
+        # Isolate the on-disk daily cache to a temp dir per test.
+        self._cache_dir = tempfile.mkdtemp(prefix="ici_cache_")
+        self._patcher = patch.object(base_module, "XLS_CACHE_DIR", self._cache_dir)
+        self._patcher.start()
+        # Clear class-level caches to avoid interference between tests
         IciFetcher._excel_cache.clear()
+        IciFetcher._tmp_path_by_key.clear()
+
+    def teardown_method(self):
+        self._patcher.stop()
+        import shutil
+        shutil.rmtree(self._cache_dir, ignore_errors=True)
+        IciFetcher._excel_cache.clear()
+        IciFetcher._tmp_path_by_key.clear()
 
     def test_source_name(self):
         assert self.fetcher.source_name == "ici"
@@ -93,21 +106,31 @@ class TestIciFetcher:
                 os.unlink(xls_path)
 
     @patch("financial_data_query.sources.ici.curl_requests.get")
-    def test_temp_file_is_cleaned_up(self, mock_get):
+    def test_daily_cache_is_written_and_kept(self, mock_get):
         xls_path = tempfile.mktemp(suffix=".xls")
         _create_sample_mf_xls(xls_path)
         mock_get.return_value = _mock_curl_download(xls_path)
 
         self.fetcher.fetch("mf_total")
 
-        tmp_path = self.fetcher._tmp_path_cache
-        assert tmp_path is not None
-        assert os.path.exists(tmp_path)
+        cached = self.fetcher._tmp_path_by_key["mf"]
+        assert os.path.exists(cached)
 
+        # cleanup() clears in-memory state but keeps the on-disk daily cache.
         self.fetcher.cleanup()
+        assert "mf" not in self.fetcher._tmp_path_by_key
+        assert os.path.exists(cached)
 
-        assert self.fetcher._tmp_path_cache is None
-        assert not os.path.exists(tmp_path)
+    @patch("financial_data_query.sources.ici.curl_requests.get")
+    def test_fresh_cache_skips_download(self, mock_get):
+        # Pre-seed a fresh cache file; the fetcher must not call the network.
+        dest = os.path.join(self._cache_dir, "ici_mf.xls")
+        _create_sample_mf_xls(dest)
+        assert base_module.is_fresh_today(dest) is True
+
+        df = self.fetcher.fetch("mf_total")
+        mock_get.assert_not_called()
+        assert len(df) == 2
 
     def test_batch_fetch_multiple_symbols(self):
         with patch("financial_data_query.sources.ici.curl_requests.get") as mock_get:

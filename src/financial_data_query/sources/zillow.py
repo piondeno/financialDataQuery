@@ -1,9 +1,12 @@
-import io
 import time
 
 import pandas as pd
 import requests
-from financial_data_query.base import DataSourceFetcher
+from financial_data_query.base import (
+    DataSourceFetcher,
+    daily_cache_path,
+    ensure_daily_file,
+)
 from financial_data_query.errors import FetchError
 
 
@@ -47,11 +50,17 @@ class ZillowFetcher(DataSourceFetcher):
     # query layer filters by start/end on each read.
     _fetches_full_data = True
 
-    def _download_csv(self, url: str) -> pd.DataFrame:
-        ts = int(time.time())
-        resp = requests.get(url, params={"t": ts}, timeout=60)
-        resp.raise_for_status()
-        return pd.read_csv(io.StringIO(resp.text))
+    def _download_csv(self, sym: str) -> pd.DataFrame:
+        url = _SYMBOL_URL[sym]
+        dest = daily_cache_path(f"zillow_{sym}.csv")
+
+        def _fetch() -> bytes:
+            resp = requests.get(url, params={"t": int(time.time())}, timeout=60)
+            resp.raise_for_status()
+            return resp.content
+
+        ensure_daily_file(dest, _fetch)
+        return pd.read_csv(dest)
 
     def _region_to_col(self, name: str) -> str:
         return name.replace('"', "").replace(", ", "_").replace(" ", "")
@@ -71,7 +80,7 @@ class ZillowFetcher(DataSourceFetcher):
                 f"Must be one of: {', '.join(sorted(_SYMBOL_URL.keys()))}"
             )
 
-        raw = self._download_csv(_SYMBOL_URL[sym])
+        raw = self._download_csv(sym)
 
         meta_cols = [c for c in _METADATA_COLS if c in raw.columns]
         date_cols = [c for c in raw.columns if c not in meta_cols]

@@ -1,7 +1,11 @@
-import time
 import urllib.request
 import pandas as pd
-from financial_data_query.base import DataSourceFetcher, validate_symbol, _cleanup_file
+from financial_data_query.base import (
+    DataSourceFetcher,
+    validate_symbol,
+    daily_cache_path,
+    ensure_daily_file,
+)
 from financial_data_query.constants import MONTH_FORMAT
 from financial_data_query.errors import FetchError
 
@@ -19,8 +23,9 @@ _SYMBOL_MAP = {
 class FinraMarginFetcher(DataSourceFetcher):
     """FINRA Customer Margin Balances data from monthly Excel download.
 
-    The Excel file is downloaded once and cached in-memory. Three symbols are
-    available: debit_balances, free_credit_cash, free_credit_margin.
+    The Excel file is cached on disk for one day (see ensure_daily_file) and
+    parsed once per process. Three symbols are available: debit_balances,
+    free_credit_cash, free_credit_margin.
     """
 
     source_name = "finra_margin"
@@ -29,7 +34,6 @@ class FinraMarginFetcher(DataSourceFetcher):
     # _fetches_full_data = True: disk cache stores the complete DataFrame;
     # query layer filters by start/end on each read.
     _full_df_cache: pd.DataFrame | None = None
-    _tmp_path_cache: str | None = None
     _fetches_full_data = True
 
     def _get_full_df(self) -> pd.DataFrame:
@@ -42,19 +46,26 @@ class FinraMarginFetcher(DataSourceFetcher):
                 "openpyxl is required for finra_margin source. "
                 "Install it with: pip install financial-data-query[finra_margin]"
             )
-        timestamp = int(time.time())
-        tmp_path = f"/tmp/margin-statistics-{timestamp}.xlsx"
+
+        dest = daily_cache_path(f"{self.source_name}.xlsx")
+
+        def _fetch() -> bytes:
+            req = urllib.request.Request(_FINRA_URL, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return resp.read()
+
         try:
-            urllib.request.urlretrieve(_FINRA_URL, tmp_path)
-            df = pd.read_excel(tmp_path, sheet_name=_SHEET_NAME, engine="openpyxl")
+            ensure_daily_file(dest, _fetch)
+            df = pd.read_excel(dest, sheet_name=_SHEET_NAME, engine="openpyxl")
             df["Year-Month"] = (
                 pd.to_datetime(df["Year-Month"], format=MONTH_FORMAT)
                 + pd.offsets.MonthEnd(0)
             )
             df.set_index("Year-Month", inplace=True)
             self._full_df_cache = df
-            self._tmp_path_cache = tmp_path
             return df
+        except FetchError:
+            raise
         except Exception as e:
             raise FetchError(f"Failed to download FINRA Excel file: {e}") from e
 
@@ -82,7 +93,3 @@ class FinraMarginFetcher(DataSourceFetcher):
             raise
         except Exception as e:
             raise FetchError(f"FINRA margin fetch failed: {e}") from e
-        finally:
-            if self._tmp_path_cache:
-                _cleanup_file(self._tmp_path_cache)
-                self._tmp_path_cache = None

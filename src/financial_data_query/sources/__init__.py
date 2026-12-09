@@ -111,5 +111,11 @@ try:
 except ImportError:
     pass
 
+try:
+    from financial_data_query.sources.fear_greed_index import FearGreedIndexFetcher
+    Registry.register(FearGreedIndexFetcher)
+except ImportError:
+    pass
+
 Registry.register(YahooFetcher)
 Registry.register(FredFetcher)

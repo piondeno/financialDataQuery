@@ -10,7 +10,12 @@ import pandas as pd
 import requests
 import xlrd
 
-from financial_data_query.base import DataSourceFetcher, validate_symbol
+from financial_data_query.base import (
+    DataSourceFetcher,
+    validate_symbol,
+    daily_cache_path,
+    ensure_daily_file,
+)
 from financial_data_query.errors import FetchError
 
 _XLS_URL = (
@@ -104,16 +109,24 @@ class MultplFetcher(DataSourceFetcher):
         if MultplFetcher._shiller_cache is not None:
             return MultplFetcher._shiller_cache
 
-        try:
+        dest = daily_cache_path("multpl.xls")
+
+        def _fetch() -> bytes:
             resp = requests.get(_XLS_URL, timeout=30)
             resp.raise_for_status()
+            return resp.content
+
+        try:
+            ensure_daily_file(dest, _fetch)
+            with open(dest, "rb") as f:
+                content = f.read()
         except requests.RequestException as exc:
             raise FetchError(
                 f"Failed to download Shiller data: {exc}"
             ) from exc
 
         try:
-            df = _parse_shiller_sheet(resp.content)
+            df = _parse_shiller_sheet(content)
         except FetchError:
             raise
         except Exception as exc:

@@ -286,6 +286,10 @@ _SOURCE_MODULES = {
     "cftc": ("financial_data_query.sources.cftc_cot", "CftcCotFetcher"),
     # Macrotrends.net credit spreads (browser-based, Cloudflare)
     "macrotrends": ("financial_data_query.sources.macrotrends", "MacrotrendsFetcher"),
+    # Atlanta Fed GDPNow nowcast history (Excel download, 1-day disk cache)
+    "gdpnow": ("financial_data_query.sources.gdpnow", "GdpnowFetcher"),
+    # CNN Fear & Greed Index (official dataviz JSON API)
+    "fearGreedIndex": ("financial_data_query.sources.fear_greed_index", "FearGreedIndexFetcher"),
 }
 
 

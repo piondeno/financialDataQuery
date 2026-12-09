@@ -717,3 +717,62 @@ Macrotrends.net 信用利差數據（日頻，1996 至今）。需要 Chrome 瀏
 - Cloudflare 保護，headless Chrome 會被擋；無顯示器需 `xvfb-run`
 - 批量查詢共用瀏覽器 session
 
+---
+
+## 資料源：`gdpnow`
+
+Atlanta Fed GDPNow 對美國實質 GDP 的 nowcast 完整歷史（組合 TrackingArchives + TrackingHistory）。免 API key。
+
+> 每一列 = 一個「預測日期」對某「目標季度」的 nowcast。index `date` 為**預測發布日期**，另含 `quarter` 欄位（`YYYYQn`）標示目標季度。`start`/`end` 篩選預測日期。
+
+| 類別 | 代號 | 中文說明 |
+|------|------|---------|
+| headline | `gdp_nowcast` | GDP Nowcast（實質 GDP 年增率預估，%） |
+| 消費 | `pce`, `pce_goods`, `pce_services` | PCE 及其商品/服務（%） |
+| 投資 | `gpdi`, `fixed_investment`, `business_fixed_investment`, `equipment`, `ip_products`, `structures`, `residential` | 民間投資各成分（%） |
+| 政府 | `government`, `federal`, `state_local` | 政府支出各層（%） |
+| 對外 | `imports`, `goods_imports`, `services_imports`, `exports`, `goods_exports`, `services_exports` | 進出口各成分（%） |
+| 存量 | `net_exports_current`, `net_exports_previous`, `change_net_exports`, `prev_change_inventories`, `curr_change_inventories`, `change_inventory_investment` | 淨出口/存貨存量與變動（$Bil） |
+| 最終銷售 | `final_sales`, `final_sales_domestic`, `final_sales_private_domestic` | 最終銷售各口徑（%） |
+| 對照 | `bea_advance_estimate`, `forecast_error`, `days_until_advance`, `advance_estimate_date`, `data_releases` | BEA 初值/預測誤差等（僅已完成季度） |
+
+呼叫格式：`{"source":"gdpnow","symbols":["gdp_nowcast"]}`
+
+**注意事項：**
+- 需要 `pip install financial-data-query[gdpnow]`（python-calamine）
+- 1 天磁碟快取（`/tmp/financial_data_query/gdpnow.xlsx`）
+- 回傳欄位：`date`（預測日期）, `quarter`（`YYYYQn`）, `value`（依 symbol 附加 `value_pct`/`value_usd_billion` 等單位）
+- 詳見 `refs/gdpnow.md`
+
+---
+
+## 資料源：`fearGreedIndex`
+
+CNN 恐慌贪婪指数（Fear & Greed Index）。透過 CNN 官方 dataviz JSON API 取得，免 API key。歷史序列**最長約 5 年**（date 參數端點回溯），每日更新。
+
+| Symbol | 說明 |
+|--------|------|
+| `current` | 當前快照（單列）：總分/評級、各期前值、七成分當前分數與評級 |
+| `fear_greed` | 恐慌贪婪总指数歷史（`value` = 0–100 分數） |
+| `market_volatility_vix` | 成分歷史：VIX 波動率（原始指標值，index_pts） |
+| `market_momentum_sp500` | 成分歷史：S&P 500 對 125 日均線（原始點位） |
+| `junk_bond_demand` | 成分歷史：垃圾債利差（原始利差，pct） |
+| `stock_price_strength` | 成分歷史：股價強度（52 週高低比值，ratio） |
+| `stock_price_breadth` | 成分歷史：股價廣度（McClellan 指數，index_pts） |
+| `put_call_options` | 成分歷史：看跌/看涨期權比（ratio） |
+| `safe_haven_demand` | 成分歷史：避险需求（股債 20 日報酬比，ratio） |
+| `market_volatility_vix_50` / `market_momentum_sp125` | CNN 另附的替代序列 |
+
+**回傳欄位：**
+- 歷史序列：`date`, `value`（依 symbol 附加 `value_score_0_100`/`value_index_pts`/`value_pct`/`value_ratio`）, `rating`（fear/greed 評級）
+- `current`：`score_0_100`, `rating`, `previous_{close,1_week,1_month,1_year}_0_100`, `<成分>_score_0_100`, `<成分>_rating`
+
+呼叫格式：`{"source":"fearGreedIndex","symbols":["current"]}`
+
+**注意事項：**
+- 免安裝額外依賴（僅用 `requests`）；程序內快取（依解析後的日期窗口分鍵，同一次執行不重複抓）
+- 歷史最長約 5 年（CNN rolling window）；未指定 `start` 預設取最大窗口，早於下限的 `start` 會被鉗制。需 2011 年起長歷史請用社群存檔（whit3rabbit/fear-greed-data）
+- ⚠️ 成分 symbol 的 `value` 是**原始指標值**（VIX 點位、S&P 500 點位、利差…），**非** 0–100 子分數；各成分 0–100 子分數僅在 `current` 快照以 `<成分>_score_0_100` 提供
+- `rating` 欄位為該時點的 fear/greed 定性評級（extreme fear…extreme greed）
+- 詳見 `refs/fear_greed_index.md`
+

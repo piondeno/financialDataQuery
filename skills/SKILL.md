@@ -1,6 +1,6 @@
 ---
 name: financial-data-query
-description: 統一金融資料查詢 API，支援 Yahoo Finance、FRED、Stooq、AkShare、MOEA、FINRA、ICI、台灣 NCD（tw_eco/tw_pmi）、MacroMicro、Zillow、OptionCharts、MQL5、Eulerpool、Investing.com CDS/PMI、日本 MOF 國際證券交易（jpInterTransactions）、Macrotrends 信用利差等多個資料來源
+description: 統一金融資料查詢 API，支援 Yahoo Finance、FRED、Stooq、AkShare、MOEA、FINRA、ICI、台灣 NCD（tw_eco/tw_pmi）、MacroMicro、Zillow、OptionCharts、MQL5、Eulerpool、Investing.com CDS/PMI、日本 MOF 國際證券交易（jpInterTransactions）、Macrotrends 信用利差、Atlanta Fed GDPNow、CNN 恐慌贪婪指数（fearGreedIndex）等多個資料來源
 ---
 
 # Financial Data Query — 使用方式
@@ -62,9 +62,12 @@ except DataSourceError as e:
 
 ## 快取機制
 
-本專案**無快取機制**。每次查詢都直接從資料源即時抓取完整資料，再依日期範圍截取回傳。
+依資料源的取得方式分為兩層：
 
-> 注意：部分資料源（如 MOEA、NCD、usTreasuryApi）在單一程序內有實作層級的記憶體快取，僅為避免重複下載，跨程序不共享，重啟程序即失效。
+- **下載檔案型資料源**（gdpnow、moea、tw_eco/tw_pmi、finra_margin、ici、jpInterTransactions、zillow、multpl、macrotrends）：下載的資料檔（xlsx/xls/csv/json）以**1 天磁碟快取**存放於 `/tmp/financial_data_query/`（以檔案修改日期判斷，當日有效、重開機自動清除）；同日後續查詢不重新下載，解析結果另做**程序內記憶體快取**。
+- **API / 瀏覽器即時型資料源**（yahoo、fred、stooq、akshare、cftc、eulerpool、investing、investing_pmi、mql5、optioncharts、usTreasuryApi、macroMicro、fearGreedIndex）：每次查詢即時抓取，僅部分來源有程序內記憶體快取避免重複下載（跨程序不共享，重啟即失效）。
+
+> 快取只影響「是否重新下載原始檔」，不影響回傳內容：每次仍依 `start`/`end` 即時截取。stooq 因含當日即時行情，刻意不做磁碟快取。
 
 ## 使用模式
 

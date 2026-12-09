@@ -42,3 +42,7 @@ df = query("finra_margin", "debit_balances", output="dataframe")
 ## 回傳欄位
 
 `date`（月終）, `value`
+
+## 注意事項
+
+- **1 天磁碟快取**：下載的 `.xlsx` 存放於 `/tmp/financial_data_query/finra_margin.xlsx`，以檔案修改日期判斷當日有效；同日後續查詢不重新下載，解析結果另做程序內記憶體快取。

@@ -1,7 +1,11 @@
-import time
 import pandas as pd
 from curl_cffi import requests as curl_requests
-from financial_data_query.base import DataSourceFetcher, validate_symbol, _cleanup_file
+from financial_data_query.base import (
+    DataSourceFetcher,
+    validate_symbol,
+    daily_cache_path,
+    ensure_daily_file,
+)
 from financial_data_query.constants import ICI_DATE_FORMAT
 from financial_data_query.errors import FetchError
 
@@ -22,6 +26,14 @@ _CACHE_KEY_MAP = {
     "mmf_gov": "mmf",
     "mmf_prime": "mmf",
     "mmf_taxexempt": "mmf",
+}
+
+# One representative _URL_MAP key per cache_key (mmf_* share a single file).
+_CACHE_URL_KEY = {
+    "mf": "mf",
+    "etf": "etf",
+    "combined": "combined",
+    "mmf": "mmf_gov",
 }
 
 _CONFIG = {
@@ -168,11 +180,12 @@ class IciFetcher(DataSourceFetcher):
     # Two-level cache: {cache_key: {prefix: DataFrame}}
     # cache_key groups symbols that share the same Excel file
     _excel_cache: dict[str, dict[str, pd.DataFrame]] = {}
+    # {cache_key: on-disk .xls path} for the current process
+    _tmp_path_by_key: dict[str, str] = {}
     # Full data caching: each Excel download returns ALL historical data for a sheet.
     # _fetches_full_data = True: disk cache stores the complete data per symbol;
     # query layer filters by start/end on each read.
     _fetches_full_data = True
-    _tmp_path_cache: str | None = None
 
     def _get_parsed_df(self, prefix: str) -> pd.DataFrame:
         cache_key = _CACHE_KEY_MAP[prefix]
@@ -185,26 +198,20 @@ class IciFetcher(DataSourceFetcher):
                     "Install it with: pip install financial-data-query[ici]"
                 )
             if cache_key not in self._excel_cache:
-                self._excel_cache.clear()
-                self._cleanup_current()
-                tmp_path = self._download_excel(prefix)
-                self._tmp_path_cache = tmp_path
+                tmp_path = self._download_excel(cache_key)
+                self._tmp_path_by_key[cache_key] = tmp_path
                 self._excel_cache[cache_key] = {}
             else:
-                tmp_path = self._tmp_path_cache
+                tmp_path = self._tmp_path_by_key[cache_key]
             sheet_name = _CONFIG[prefix]["sheet"]
             df = pd.read_excel(tmp_path, sheet_name=sheet_name, header=None)
             self._excel_cache[cache_key][prefix] = df
         return self._excel_cache[cache_key][prefix]
 
-    def _cleanup_current(self) -> None:
-        if self._tmp_path_cache:
-            _cleanup_file(self._tmp_path_cache)
-            self._tmp_path_cache = None
-
     def cleanup(self) -> None:
+        # Clear the in-memory parse cache only; the on-disk daily cache is kept.
         self._excel_cache.clear()
-        self._cleanup_current()
+        self._tmp_path_by_key.clear()
 
     def fetch(
         self,
@@ -255,18 +262,19 @@ class IciFetcher(DataSourceFetcher):
         except Exception as e:
             raise FetchError(f"ICI fetch failed: {e}") from e
 
-    def _download_excel(self, prefix: str) -> str:
-        url = _URL_MAP[prefix]
-        timestamp = int(time.time())
-        tmp_path = f"/tmp/ici-{prefix}-{timestamp}.xls"
-        try:
+    def _download_excel(self, cache_key: str) -> str:
+        url = _URL_MAP[_CACHE_URL_KEY[cache_key]]
+        dest = daily_cache_path(f"ici_{cache_key}.xls")
+
+        def _fetch() -> bytes:
             resp = curl_requests.get(url, impersonate="chrome", timeout=60)
             resp.raise_for_status()
-            with open(tmp_path, "wb") as f:
-                f.write(resp.content)
+            return resp.content
+
+        try:
+            return ensure_daily_file(dest, _fetch)
         except Exception as e:
-            raise FetchError(f"Failed to download ICI {prefix} Excel file: {e}") from e
-        return tmp_path
+            raise FetchError(f"Failed to download ICI {cache_key} Excel file: {e}") from e
 
     @staticmethod
     def _merge_headers(df: pd.DataFrame, header_rows: list[int]) -> dict[str, int]:

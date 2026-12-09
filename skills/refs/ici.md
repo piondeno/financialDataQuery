@@ -195,3 +195,7 @@ result = query("ici", ["mmf_gov_total", "mmf_prime_total", "mmf_taxexempt_total"
 ## 回傳欄位
 
 `date`（MF/ETF/Combined 為週，MMF 為月）, `value`（單位：百萬美元）
+
+## 注意事項
+
+- **1 天磁碟快取**：下載的 `.xls` 依檔案存放於 `/tmp/financial_data_query/ici_{mf|etf|combined|mmf}.xls`（mmf 三種基金共用同一檔），當日有效；同日後續查詢不重新下載，解析結果另做程序內記憶體快取。

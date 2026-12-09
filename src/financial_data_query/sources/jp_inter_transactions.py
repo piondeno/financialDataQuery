@@ -1,8 +1,12 @@
 import pandas as pd
 import requests
-from financial_data_query.base import DataSourceFetcher, validate_symbol
+from financial_data_query.base import (
+    DataSourceFetcher,
+    validate_symbol,
+    daily_cache_path,
+    ensure_daily_file,
+)
 from financial_data_query.errors import FetchError
-from io import BytesIO
 
 _URL = "https://www.mof.go.jp/policy/international_policy/reference/itn_transactions_in_securities/week.csv"
 
@@ -44,15 +48,21 @@ class JpInterTransactionsFetcher(DataSourceFetcher):
     ) -> pd.DataFrame:
         validate_symbol(symbol, _SYMBOL_MAP, self.source_name)
 
-        try:
+        dest = daily_cache_path(f"{self.source_name}.csv")
+
+        def _fetch() -> bytes:
             resp = requests.get(_URL, timeout=30)
             resp.raise_for_status()
+            return resp.content
+
+        try:
+            ensure_daily_file(dest, _fetch)
         except requests.RequestException as e:
             raise FetchError(f"Failed to fetch MOF international transactions data: {e}") from e
 
         try:
             df = pd.read_csv(
-                BytesIO(resp.content),
+                dest,
                 encoding="cp932",
                 header=None,
                 skiprows=14,
